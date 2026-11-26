@@ -1,7 +1,8 @@
 # Unity-MCP 常驻链接（本仓库）
 
 本文件记录 **ShaderProject** 与 Unity Editor 之间的 MCP 通道，保证换会话、重启 DSH 之后依然能连上
-`http://127.0.0.1:8082`。**8082 是本工程唯一端口**；8081 属于另一个工程 client-E2，见 §1.1。
+`http://127.0.0.1:8082`。**默认只走 8082**；8081 属于另一个工程 client-E2，仅在本工程身份校验通过时作应急回退
+（脚本自动判定，见 §1.1 与 §3.1）。
 
 ## 1. 端点事实（2026-10-12 实测）
 
@@ -91,6 +92,7 @@ PID 写在 `Library/MCPForUnity/RunState/mcp_http_8082.pid`，日志在
 `.unity-mcp/unity-mcp.ps1`
 
 ```powershell
+pwsh -NoProfile -File .unity-mcp/unity-mcp.ps1 discover                 # 只查端点：每个候选一行结论
 pwsh -NoProfile -File .unity-mcp/unity-mcp.ps1 probe
 pwsh -NoProfile -File .unity-mcp/unity-mcp.ps1 tools shader
 pwsh -NoProfile -File .unity-mcp/unity-mcp.ps1 schema manage_shader
@@ -101,9 +103,41 @@ pwsh -NoProfile -File .unity-mcp/unity-mcp.ps1 call manage_shader -action read -
 pwsh -NoProfile -File .unity-mcp/unity-mcp.ps1 assets -FilterType Shader -PageSize 20   # 别名 → manage_asset
 ```
 
-脚本会自动从 `Library/MCPForUnity/RunState/mcp_http_*.pid` 推断端口，端口变了也不用改；
-推断不出来时才回退到默认值 `http://127.0.0.1:8082/mcp`。
-需要换端点时显式传 `-Url http://127.0.0.1:PORT/mcp`。
+### 3.1 端点自动发现（2026-11-26 加入）
+
+**不要在任何脚本或文档里写死端口。** 脚本按下面的顺序找，第一个「连得上且身份对」的就用：
+
+| 顺序 | 候选 | 来源 |
+|---|---|---|
+| 1 | `-Url` 参数 | 显式指定，最高优先 |
+| 2 | `$env:UNITY_MCP_URL` | 显式指定，适合 CI |
+| 3 | `Library/MCPForUnity/RunState/mcp_http_<port>.pid` | **本工程自己的插件写下的真实端口**，最可信 |
+| 4 | `http://127.0.0.1:8082/mcp` | 本工程固定端口 |
+| 5 | `http://127.0.0.1:8081/mcp` | **仅作回退**，且必须过身份校验；`-NoFallback` 可禁用 |
+
+**身份校验**：每个候选连上后都会读 `mcpforunity://instances`，要求实例名 == 本工程目录名
+（默认 `ShaderProject`，可用 `-Project` / `$env:UNITY_MCP_PROJECT` 覆盖）。
+
+```text
+8081 上跑着 client-E2   →  REJECT   服务的是 [client-E2]，不是 ShaderProject   ← 自动跳过，不会串线
+8081 上确实是本工程     →  USE      但会打黄色告警，提醒去确认 HttpUrl 是 8082
+8082 正常               →  USE
+都连不上                →  报错并逐条列出「试了谁、为什么不行」
+```
+
+`discover` 就是把这个决策过程打印出来，排障时先跑它：
+
+```text
+endpoint                     source                       state   note
+http://127.0.0.1:8082/mcp    RunState（mcp_http_8082.pid）   USE     server mcp-for-unity-server 3.4.11
+http://127.0.0.1:8081/mcp    回退端口 8081（…需身份校验）    REJECT  服务的是 [client-E2]，不是 ShaderProject
+```
+
+`probe` 会额外回显 `source` 与 `project (identity verified)`，一眼看出这次连的是哪条候选、验过没有。
+
+> 设计取舍：**为什么还要留 8081 回退**——Unity 的 `MCPForUnity.HttpUrl` 是全局 EditorPrefs，
+> 被另一个工程写过后本工程可能抢不到 8082。此时回退到 8081 能救急；但因为有身份校验，
+> 它不会在「8081 属于别的工程」时误操作。想彻底不碰 8081 就加 `-NoFallback`。
 
 ## 4. 协议坑（踩过的，别再踩）
 
@@ -120,6 +154,10 @@ pwsh -NoProfile -File .unity-mcp/unity-mcp.ps1 assets -FilterType Shader -PageSi
    拒绝（31 条校验错误）。
 7. 工具结果统一包在 `{"success":bool,"message":str,"data":...}` 里；资源文本外面再套一层
    `{"data":{...}}`，字段路径是 `data.<section>.<field>`。
+8. **PowerShell 会把单元素 JSON 数组摊平成标量**：`'["error"]' | ConvertFrom-Json` 在 PS 7 里
+   返回的是字符串 `"error"`，于是 `-types '["error"]'` 会被服务端拒收
+   （`types must be a list, got str`）。桥里已修（按原文是否以 `[` 开头强制 `,@()` 保住数组），
+   自己写一次性脚本时要记得这个坑。
 
 ## 5. 自检
 

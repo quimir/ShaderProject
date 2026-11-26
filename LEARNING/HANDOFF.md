@@ -36,10 +36,13 @@ git pull
 ## 3. 开工前自检（换机器必做）
 
 ```powershell
-# a) MCP 通道是否活着（Unity 得先开着）
+# a) 先确认端点：应当 USE http://127.0.0.1:8082/mcp；8081 应显示 REJECT（那是 client-E2）
+pwsh -NoProfile -File .unity-mcp/unity-mcp.ps1 discover
+
+# b) MCP 通道是否活着，且确实服务本工程（Unity 得先开着）
 pwsh -NoProfile -File .unity-mcp/unity-mcp.ps1 probe
 
-# b) 控制台有没有阻断性报错
+# c) 控制台有没有阻断性报错
 pwsh -NoProfile -File .unity-mcp/unity-mcp.ps1 console -action get -types '["error","warning"]'
 ```
 

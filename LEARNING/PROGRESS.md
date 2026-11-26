@@ -10,7 +10,7 @@
 任务状态: 进行中
 激活主机: ""
 最后更新: 2026-11-26
-最后一段: 体系 chore(learning): 资料库 + 14 题题库 + Unity 判分窗口 + 判据可证伪规约
+最后一段: 工具链 chore(mcp): 端点自动发现（8082 优先 / 8081 回退需身份校验）+ 文档统一
 下一段入口: 出 B 图与 N 图（B*0.5+0.5 / N*0.5+0.5）各截一张，跑一次切线探针，把题库 T0.3 组做完
 ```
 
@@ -197,6 +197,8 @@
 格式：`日期 | 时长 | 任务 | 学到什么 / 卡在哪 / 下次从哪接`
 
 <!-- 从下面这一行开始追加 -->
+
+- 2026-11-26 | — | 工具链 | unity-mcp.ps1 新增 discover 命令：候选顺序 -Url > UNITY_MCP_URL > RunState pid > 8082 > 8081，每个候选都读 mcpforunity://instances 做身份校验（实例名必须等于 ShaderProject）。实测四条路径：8082 USE；假扮 client-E2 的 8081 被 REJECT；8081 确实服务本工程时放行并告警；全挂时报错逐条列出原因。同时修掉一个原有 bug：PS7 的 ConvertFrom-Json 把单元素数组摊平成标量，导致 -types '["error"]' 被服务端拒收。
 
 - 2026-11-26 | — | 体系 | 复查 2026-11-09 那次卡死：判据「切线空间相对什么」没有唯一答案——T/B 本来就是 UV 的梯度方向，「相对贴图(UV)」对一半，而当时用来反驳的测试（换贴图图片）根本测不出差别。旧判据作废。新增：LEARNING/lessons/ 资料库（知识地图 + T0.3 证据链）、LEARNING/exercises/S0-quiz.json（14 题，答案由窗口 recompute 独立重算）、Assets/Editor/LearningQuizWindow.cs（判分窗口）、Assets/Editor/TangentSpaceProbe.cs（只读 UV 反解切线的探针）。内置 Sphere 实测：与导入切线平均差 1.908°，sgn·cross(N,T) 与 UV 反解 B 同向 2303/2304。AGENTS.md 与 AI-HANDOFF.md 增加「判据必须可证伪」硬规则。
 

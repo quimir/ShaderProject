@@ -115,13 +115,29 @@ pwsh -NoProfile -File LEARNING/sync.ps1 `
 http://127.0.0.1:8082/mcp        # Streamable HTTP，需 Accept: application/json, text/event-stream
 ```
 
+**端点规则（2026-11-26 统一）**：本工程只认 **8082**。任何脚本、文档、临时命令都不要写死别的端口，
+也不要把 8081 当默认值。拿不准就跑一次发现命令，它会把每个候选的结论打出来：
+
+```powershell
+pwsh -NoProfile -File .unity-mcp/unity-mcp.ps1 discover
+#   USE     http://127.0.0.1:8082/mcp   （本工程）
+#   REJECT  http://127.0.0.1:8081/mcp   服务的是 [client-E2]，不是 ShaderProject
+```
+
+发现顺序：`-Url` > `$env:UNITY_MCP_URL` > `Library/MCPForUnity/RunState` 的 pid 文件 >
+`8082` > `8081`（**仅回退**）。每个候选都要读 `mcpforunity://instances` 做**身份校验**，
+实例名必须等于本工程目录名；不匹配就跳过 —— 所以 8081 上若跑着 client-E2，
+会被拒绝而不是串线操作错工程。想完全不碰 8081：加 `-NoFallback`。
+细节见 [`.unity-mcp/UNITY-MCP.md`](.unity-mcp/UNITY-MCP.md) §3.1。
+
 DSH 里本工程的工具名形如 `mcp__unityRenderMCP__manage_shader`，对应 **8082 = ShaderProject**。
 ⚠️ `mcp__unityMCP__*` 是 **8081**，指向另一个工程 client-E2 —— 在本仓库调用它等于操作错工程。
 ZCode 里是 MCP 工具 `unity-mcp`（端点由该端自己的 profile 决定）。
 没有 MCP 时可用项目内脚本桥：
 
 ```powershell
-pwsh -NoProfile -File .unity-mcp/unity-mcp.ps1 probe        # 端点/版本/工具数/实例
+pwsh -NoProfile -File .unity-mcp/unity-mcp.ps1 discover     # 先看端点：USE / REJECT / DOWN
+pwsh -NoProfile -File .unity-mcp/unity-mcp.ps1 probe        # 端点/来源/项目校验/版本/工具数/实例
 pwsh -NoProfile -File .unity-mcp/unity-mcp.ps1 shader -action read -name <名字> -path Assets/Shaders
 pwsh -NoProfile -File .unity-mcp/unity-mcp.ps1 console -action get -types '["error","warning"]'
 ```
