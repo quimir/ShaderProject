@@ -67,7 +67,7 @@ pwsh -NoProfile -File LEARNING/sync.ps1 -Resume            # 打印当前状态�
 
 ## 4. 教法规约（不可替换）
 
-详见 [`LEARNING/AI-HANDOFF.md`](LEARNING/AI-HANDOFF.md)，核心四条：
+详见 [`LEARNING/AI-HANDOFF.md`](LEARNING/AI-HANDOFF.md)，核心五条：
 
 1. **时间模型**：任务按 30–40 分钟粒度切。每段 = 2 分钟读状态 → 25 分钟核心动作 →
    3 分钟写尾注并提交。**不要布置需要连续 90 分钟的任务。**
@@ -84,6 +84,12 @@ pwsh -NoProfile -File LEARNING/sync.ps1 -Resume            # 打印当前状态�
 4. **代码分工**：光照公式、BRDF 各项、TBN 变换、阴影采样、重要性采样 —— 这些**核心行由他手写**，
    你只给带 `// TODO(YG)` 留空的骨架；`Properties`、`#pragma`、`CBUFFER`、C# 样板由你写。
    写完必须审代码 + 截图验证。
+5. **判据必须可证伪**：每条判据要么能算出唯一答案（数值 / 二选一 / 能在工程文件里 grep 到），
+   要么能现场观测（改一行→看画面）。**禁止**「能说清 X 相对于什么」「理解了 Y」这类措辞判据，
+   也禁止凭记忆引用讲次/章节。题目落在 `LEARNING/exercises/S0-quiz.json`，
+   做题入口是 Unity 菜单 `Window ▸ Shader Learning ▸ 练习题`。
+   理由与事故复盘见 `AI-HANDOFF.md` 第 3 节「出题与判据：四条硬规则」。
+   ⚠️ 已写出坏判据时不要靠「再答一次」补救：作废旧判据、改写成可计算的题，并写清原来为什么判错。
 
 ## 5. 一段学习结束的收尾（必须做）
 
@@ -139,6 +145,8 @@ pwsh -NoProfile -File .unity-mcp/burst-cache-fix.ps1 -Fix   # 备份并清除被
 | **Shader 学习检视器** | `Assets/Editor/ShaderLearningInspector.cs`，菜单 `Window ▸ Shader Learning ▸ Shader Inspector` | 看预处理后代码、编译器生成的 HLSL、逐 Pass stage 与关键字、单变体编译与消息 |
 | **切线空间可视化** | `Assets/Editor/VertexFrameGizmos.cs`，菜单 `Tools ▸ Shader Learning ▸ Vertex Frames ▸ …` | 选中带 MeshFilter 的物体，在 Scene 视图把**每个顶点**的 T/B/N 画成红/绿/蓝三根箭头。**三条轴可分别开关**（`总开关` + `显示 T/B/N`，后三者快捷键 Ctrl+Alt+1/2/3），想「只看一根轴」就关掉另外两个；`VertexStride` 采样、`ArrowLength` 调长度。讲「切线空间 / 法线贴图为什么相对表面」时先用它。**必须用 `SceneView.duringSceneGui` + `Handles` 实现**：`[DrawGizmo]`/`OnDrawGizmos` 那套渲染通道**不进 MCP 的 Scene 视图截图**（截到的只有 GUI 通道，Transform 工具能看到），改完没法验证 |
 | **URP 官方参考副本** | `LEARNING/reference/urp-shaders/*.txt` | 11 个最值得学的 URP HLSL（BRDF / Lighting / Shadows / GI …），加 `.txt` 后缀所以不参与编译，但可搜索、可读、AI 能直接查 |
+| **练习题 + 判分** | `LEARNING/exercises/S0-quiz.json` + `Assets/Editor/LearningQuizWindow.cs`；菜单 `Window ▸ Shader Learning ▸ 练习题`、`Tools ▸ Shader Learning ▸ 练习题自检` | 14 道题全部有唯一答案。数值题带 `recompute` 会被窗口**独立重算**：重算与答案不符时顶部报「题卡自检失败」——那是题目错了，不是答错了。资料页在 `LEARNING/lessons/` |
+| **切线探针** | `Assets/Editor/TangentSpaceProbe.cs`；菜单 `Tools ▸ Shader Learning ▸ 切线探针` | 只用顶点位置 + UV 反解切线，与 `mesh.tangents` 比夹角，并验证 URP 的 `sgn·cross(N,T)`。把「切线空间相对什么」从争论变成一次测量（内置球实测：平均差 1.9°，公式同向率 99.96%），读数写到 `LEARNING/notes/tangent-probe-last.txt` |
 | **参考索引** | `LEARNING/reference/README.md` | 哪个文件对应哪个学习阶段、该搜什么关键词 |
 | **刷新脚本** | `LEARNING/reference/refresh-urp-reference.ps1` | Unity 升级 URP 后重跑，更新参考副本 |
 

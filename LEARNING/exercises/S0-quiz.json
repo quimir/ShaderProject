@@ -1,0 +1,273 @@
+{
+  "schemaVersion": 1,
+  "title": "阶段 0 · 练习题（每题都有唯一答案）",
+  "note": "每道题的答案都能被独立重算（recompute 字段）。做题窗口会用 recompute 重算一遍：如果重算结果与 answer 不一致，窗口会报「题卡自检失败」——那说明是题目错了，不是答错了。",
+  "opsDoc": "recompute.op 支持：cross / dot / length_cross / normalize_cross / normalize",
+  "questions": [
+    {
+      "id": "T0.3-Q01",
+      "task": "T0.3",
+      "kind": "numeric",
+      "format": "vec3",
+      "title": "叉乘出第三根轴",
+      "prompt": "N = (0, 0, 1)，up = (0, 1, 0)。求 cross(N, up)。",
+      "hint": "三个分量分别算：x = N.y*up.z − N.z*up.y，其余同理。",
+      "material": "lessons/T0.3-切线空间.md §2",
+      "answer": [-1, 0, 0],
+      "tolerance": 0.001,
+      "recompute": { "op": "cross", "a": [0, 0, 1], "b": [0, 1, 0] },
+      "why": "叉乘三个分量由公式唯一确定，不含任何人为约定。",
+      "solution": "x = 0*0 − 1*1 = −1；y = 1*0 − 0*0 = 0；z = 0*1 − 0*0 = 0 → (−1, 0, 0)",
+      "traps": [
+        { "value": [1, 0, 0], "why": "写成了 cross(up, N)。叉乘反序得到反向量，两个都「垂直于两根轴」，但朝向相反。" }
+      ]
+    },
+    {
+      "id": "T0.3-Q02",
+      "task": "T0.3",
+      "kind": "numeric",
+      "format": "vec3",
+      "title": "换一个法线方向",
+      "prompt": "N = (1, 0, 0)，up = (0, 1, 0)。求 cross(N, up)。",
+      "hint": "同上，只换输入。",
+      "material": "lessons/T0.3-切线空间.md §2",
+      "answer": [0, 0, 1],
+      "tolerance": 0.001,
+      "recompute": { "op": "cross", "a": [1, 0, 0], "b": [0, 1, 0] },
+      "why": "同上，公式唯一确定。",
+      "solution": "x = 0*0 − 0*1 = 0；y = 0*0 − 1*0 = 0；z = 1*1 − 0*0 = 1 → (0, 0, 1)",
+      "traps": [
+        { "value": [0, 0, -1], "why": "反序写成了 cross(up, N)。" }
+      ]
+    },
+    {
+      "id": "T0.3-Q03",
+      "task": "T0.3",
+      "kind": "numeric",
+      "format": "vec3",
+      "title": "退化：两根轴平行",
+      "prompt": "N = (0, 1, 0)（球北极），up = (0, 1, 0)。求 cross(N, up)。",
+      "hint": "两根完全相同的向量叉出来是什么？用 |a×b| = |a||b|sinθ 想。",
+      "material": "lessons/T0.3-切线空间.md §2",
+      "answer": [0, 0, 0],
+      "tolerance": 0.001,
+      "recompute": { "op": "cross", "a": [0, 1, 0], "b": [0, 1, 0] },
+      "why": "θ = 0，sinθ = 0，所以叉乘结果是零向量——这是数学结论，不是浮点误差。",
+      "solution": "x = 1*0 − 0*1 = 0；y = 0*0 − 0*0 = 0；z = 0*1 − 1*0 = 0 → (0, 0, 0)。这就是「极点奇点」的来源：零向量没有方向，normalize 无定义。",
+      "traps": [
+        { "value": [0, 1, 0], "why": "把叉乘当成了「取其中一根」；叉乘的结果一定垂直于两个输入，不可能等于 up。" }
+      ]
+    },
+    {
+      "id": "T0.3-Q04",
+      "task": "T0.3",
+      "kind": "numeric",
+      "format": "scalar",
+      "title": "叉乘长度 = sinθ",
+      "prompt": "N = (0.6, 0.8, 0)，up = (0, 1, 0)，两者都是单位向量。求 |cross(N, up)|。",
+      "hint": "|a×b| = |a||b|sinθ；cosθ 就是 dot(N, up)。",
+      "material": "lessons/T0.3-切线空间.md §2",
+      "answer": [0.6],
+      "tolerance": 0.001,
+      "recompute": { "op": "length_cross", "a": [0.6, 0.8, 0], "b": [0, 1, 0] },
+      "why": "两个单位向量的叉乘长度只由夹角决定，夹角由点乘唯一确定。",
+      "solution": "dot(N, up) = 0.8 = cosθ → sinθ = 0.6 → |cross| = 1*1*0.6 = 0.6。直接算也一致：cross = (0, 0, 0.6)，长度 0.6。",
+      "traps": [
+        { "value": [1], "why": "默认「叉出来就是单位向量」。只有两个输入互相垂直时 |a×b| 才等于 1。" }
+      ]
+    },
+    {
+      "id": "T0.3-Q05",
+      "task": "T0.3",
+      "kind": "numeric",
+      "format": "vec3",
+      "title": "归一化之后才是切线",
+      "prompt": "N = (0.6, 0.8, 0)，up = (0, 1, 0)。求 normalize(cross(N, up))。",
+      "hint": "先算叉乘（长度 0.6），再把长度压成 1。",
+      "material": "lessons/T0.3-切线空间.md §2",
+      "answer": [0, 0, 1],
+      "tolerance": 0.001,
+      "recompute": { "op": "normalize_cross", "a": [0.6, 0.8, 0], "b": [0, 1, 0] },
+      "why": "方向唯一（叉乘方向），长度被归一化唯一确定为 1。",
+      "solution": "cross = (0, 0, 0.6)，长度 0.6 → 除以 0.6 得 (0, 0, 1)。",
+      "traps": [
+        { "value": [0, 0, 0.6], "why": "忘了归一化。长度 0.6 的向量不是单位向量，不能直接当基向量用。" }
+      ]
+    },
+    {
+      "id": "T0.3-Q06",
+      "task": "T0.3",
+      "kind": "numeric",
+      "format": "vec3",
+      "title": "补上第三根：B = cross(N, T)",
+      "prompt": "N = (0.6, 0.8, 0)，T = (0, 0, 1)。求 B = cross(N, T)。",
+      "hint": "代入公式；注意这次 a 是 N、b 是 T，顺序不能换。",
+      "material": "lessons/T0.3-切线空间.md §3",
+      "answer": [0.8, -0.6, 0],
+      "tolerance": 0.001,
+      "recompute": { "op": "cross", "a": [0.6, 0.8, 0], "b": [0, 0, 1] },
+      "why": "给定 N、T 后 B 唯一确定（URP 里还会再乘一个符号，见 Q12）。",
+      "solution": "x = 0.8*1 − 0*0 = 0.8；y = 0*0 − 0.6*1 = −0.6；z = 0.6*0 − 0.8*0 = 0 → (0.8, −0.6, 0)。长度 = 1，且与 N、T 都垂直。",
+      "traps": [
+        { "value": [-0.8, 0.6, 0], "why": "写成了 cross(T, N)。方向反 180°，TBN 变成左手系。" }
+      ]
+    },
+    {
+      "id": "T0.3-Q07",
+      "task": "T0.3",
+      "kind": "numeric",
+      "format": "scalar",
+      "title": "自检：三根轴真的垂直吗",
+      "prompt": "B = (0.8, −0.6, 0)，N = (0.6, 0.8, 0)。求 dot(B, N)。",
+      "hint": "对应分量相乘再相加。",
+      "material": "lessons/T0.3-切线空间.md §2",
+      "answer": [0],
+      "tolerance": 0.001,
+      "recompute": { "op": "dot", "a": [0.8, -0.6, 0], "b": [0.6, 0.8, 0] },
+      "why": "两个已知向量的点乘唯一确定；结果是 0 就说明它们垂直。",
+      "solution": "0.8*0.6 + (−0.6)*0.8 + 0*0 = 0.48 − 0.48 = 0。这正是「三根轴两两垂直」的自检手段：三个轴两两点乘都该是 0。",
+      "traps": [
+        { "value": [1], "why": "把 dot 当成了「同向程度」的绝对值；点乘可以是负数或 0，只有同向才是 +1。" }
+      ]
+    },
+    {
+      "id": "T0.3-Q08",
+      "task": "T0.3",
+      "kind": "choice",
+      "title": "读图：T 图的绿通道为什么是定值",
+      "prompt": "T 图（输出 T * 0.5 + 0.5）里，绿通道在整个球面上几乎恒等于 0.5。原因是？",
+      "hint": "把 up = (0, 1, 0) 代进叉乘公式，看 y 分量那一项还剩什么。",
+      "material": "lessons/T0.3-切线空间.md §2",
+      "options": [
+        "up 的 x、z 分量都是 0，所以叉乘的 y 分量恒为 0，编码后恒为 0.5",
+        "球的法线 y 分量恒为 0",
+        "颜色空间转换把绿通道压平了",
+        "normalize 之后 y 分量趋近于 0"
+      ],
+      "answerIndex": 0,
+      "why": "叉乘的 y 分量是 a.z*b.x − a.x*b.z；b = up 的 x、z 都是 0，两项都消失，所以恒为 0。这是符号推导的唯一结果。",
+      "solution": "cross(N, up) 的 y 分量 = N.z*up.x − N.x*up.z = N.z*0 − N.x*0 = 0。所以 T.y ≡ 0，编码后绿通道 ≡ 0.5。读方向图的第一条技巧：固定不变的那个通道，暴露了这根轴被卡在哪个平面里。",
+      "traps": [
+        { "choice": 1, "why": "球面法线的 y 分量是变化的（两极 ±1、赤道 0），正因为它才导致 T 只在水平面内转。" },
+        { "choice": 3, "why": "归一化只会改长度，不会把某一分量压成 0；T.y 恒为 0 在归一化之前就成立了。" }
+      ]
+    },
+    {
+      "id": "T0.3-Q09",
+      "task": "T0.3",
+      "kind": "choice",
+      "title": "极点处 normalize(零向量) 到底等于什么",
+      "prompt": "N 与 up 平行时 cross(N, up) 是零向量。对它做 normalize，数学结果是什么？",
+      "hint": "normalize(v) = v / |v|，而 |v| = 0。",
+      "material": "lessons/T0.3-切线空间.md §2",
+      "options": [
+        "零向量 (0, 0, 0)",
+        "未定义（0/0，显卡上通常表现为 NaN，Console 不会报错）",
+        "单位向量 (0, 1, 0)",
+        "无穷大"
+      ],
+      "answerIndex": 1,
+      "why": "这是定义层面的结论：0/0 不是 0；shader 里它变成 NaN，而 NaN 不是异常，所以没有任何报错。",
+      "solution": "normalize 要除以长度，长度是 0 就得到 0/0。浮点规则里 0/0 = NaN（非数）。NaN 参与运算后颜色变成不可预测的值——这就是球顶那条乱线，而 Console 干干净净。",
+      "traps": [
+        { "choice": 0, "why": "把 normalize 当成「普通的除」，以为 0 除以 0 得 0。这正是上一段实际犯的错，观测证据是球顶不是中灰而是乱跳。" },
+        { "choice": 3, "why": "无穷大是 1/0 的结果；这里是 0/0。分子是零向量，不是 1。" }
+      ]
+    },
+    {
+      "id": "T0.3-Q10",
+      "task": "T0.3",
+      "kind": "choice",
+      "title": "「相对什么」——物体空间里测",
+      "prompt": "只看**物体空间**（忽略物体到世界的变换）。下列哪一项会改变 T 的数值？",
+      "hint": "T 的定义来自 UV 的梯度方向，见资料页 §3。",
+      "material": "lessons/T0.3-切线空间.md §4",
+      "options": [
+        "把相机绕着球转一圈",
+        "换一张法线贴图图片（UV 不变）",
+        "重新做一次 UV 展开",
+        "把球绕 Y 轴旋转"
+      ],
+      "answerIndex": 2,
+      "why": "T 由 UV 参数化定义，改 UV 才会改 T。相机、贴图内容都不在定义里；模型旋转只改物体到世界的变换，不改物体空间里的 T。",
+      "solution": "T 的定义是「u 每增加 1，位置往哪个方向动」。改 UV 展开就改了这个映射，T 和 B 会跟着转；换贴图只换「填进坐标系里的数字」；转模型只改世界变换矩阵。这是上一段那道争议题的正面答案。",
+      "traps": [
+        { "choice": 1, "why": "这是原题判错时的错误推理：换贴图图片不改变 UV，所以测不出差别——贴图数据与切线坐标是两回事。" },
+        { "choice": 3, "why": "旋转改变的是「物体空间到世界空间」的矩阵；物体空间里的 T 保持不变。这也是「相对表面」这句话真正成立的地方。" }
+      ]
+    },
+    {
+      "id": "T0.3-Q11",
+      "task": "T0.3",
+      "kind": "choice",
+      "title": "「相对什么」——世界空间里测",
+      "prompt": "把球绕 Y 轴转 90°，**世界空间**里的 T / B / N 三根轴会怎样？",
+      "hint": "它们是「物体空间」的轴，还是要参与世界空间光照的量？",
+      "material": "lessons/T0.3-切线空间.md §4",
+      "options": [
+        "都不变，因为它们只由贴图决定",
+        "三根都跟着转：世界空间的数值变了，但它们彼此的关系、相对表面的关系不变",
+        "只有 N 变，T/B 由贴图决定所以不变",
+        "只有 T 变，因为它跟 UV 走"
+      ],
+      "answerIndex": 1,
+      "why": "物体变换会作用到整套 TBN 上，所以世界空间数值全变；而它们之间的正交关系与相对表面的关系由定义保证，不会变。",
+      "solution": "T/B/N 是在物体空间里定义、再整体变换到世界空间的。旋转模型 = 给这三根都乘同一个旋转矩阵，所以三根都转、相互关系不变。这就是「相对表面」与「相对世界」的区别：这两个空间要分开说，原题把它们混在一起才导致没有唯一答案。",
+      "traps": [
+        { "choice": 0, "why": "把「贴图不用重烘」误当成「世界空间数值不变」。贴图不变，数值照变。" }
+      ]
+    },
+    {
+      "id": "T0.3-Q12",
+      "task": "T0.3",
+      "kind": "source",
+      "title": "去源码里找：B 的符号从哪来",
+      "prompt": "URP 算 bitangent 前先取了一个符号 sgn。这个 sgn 来自哪个顶点数据的哪个分量？填表达式，例如 xxx.yyy。",
+      "hint": "文件：LEARNING/reference/urp-shaders/LitForwardPass.hlsl.txt，就在 bitangent 那一行上面。",
+      "material": "lessons/T0.3-切线空间.md §6",
+      "answerText": "input.tangentWS.w",
+      "mustContain": ["tangentws", "w"],
+      "sourceFile": "LEARNING/reference/urp-shaders/LitForwardPass.hlsl.txt",
+      "sourcePattern": "float sgn = input.tangentWS",
+      "why": "答案必须能在工程文件里被找到，不是凭印象写——做题窗口会读那一行给你看。",
+      "solution": "LitForwardPass.hlsl.txt:94 是 `float sgn = input.tangentWS.w;`。也就是说符号存在顶点 TANGENT 的第四个分量里，导入模型时就算好了；shader 只是把它取出来用。",
+      "traps": []
+    },
+    {
+      "id": "T0.2-R01",
+      "task": "T0.2 复习",
+      "kind": "numeric",
+      "format": "vec3",
+      "title": "归一化：T0.2 的老账再对一次",
+      "prompt": "v = (3, 4, 0)。求 normalize(v)。",
+      "hint": "先算长度（勾股定理）。",
+      "material": "notes/shader-math.md · normalize",
+      "answer": [0.6, 0.8, 0],
+      "tolerance": 0.001,
+      "recompute": { "op": "normalize", "a": [3, 4, 0] },
+      "why": "长度唯一（5），方向唯一，所以结果唯一。",
+      "solution": "|v| = √(9+16) = 5 → v/5 = (0.6, 0.8, 0)。长度变 1、方向不变。",
+      "traps": [
+        { "value": [0.75, 1, 0], "why": "把 normalize 当成了「最大分量变 1」的缩放。归一化只保证长度 = 1，不保证最大分量 = 1。" }
+      ]
+    },
+    {
+      "id": "T0.2-R02",
+      "task": "T0.2 复习",
+      "kind": "numeric",
+      "format": "scalar",
+      "title": "点乘：两个单位向量的夹角余弦",
+      "prompt": "N = (0.6, 0.8, 0)，L = (0.7071, 0.7071, 0)（两者都归一化到 1）。求 dot(N, L)，保留 3 位小数即可。",
+      "hint": "对应分量相乘再相加。",
+      "material": "notes/shader-math.md · dot",
+      "answer": [0.9899],
+      "tolerance": 0.002,
+      "recompute": { "op": "dot", "a": [0.6, 0.8, 0], "b": [0.7071, 0.7071, 0] },
+      "why": "两个已知向量的点乘唯一确定；归一化后它等于 cosθ。",
+      "solution": "0.6*0.7071 + 0.8*0.7071 + 0 = 1.4*0.7071 ≈ 0.9899。约等于 1，说明两个方向几乎同向（夹角约 8°）。",
+      "traps": [
+        { "value": [1.4], "why": "把点乘当成「两个方向相加」。点乘是标量积，不能超过 |a||b| = 1。" }
+      ]
+    }
+  ]
+}

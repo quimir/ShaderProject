@@ -98,7 +98,7 @@ Shader "ShaderLearning/FlatColor"
 
                 half3 B=normalize(cross(N,T));
 
-                half3 color = half3(T.r,B.g,N.b)*0.5+0.5;
+                half3 color = T*0.5+0.5;
 
                 return half4(color, 1.0);
             }
