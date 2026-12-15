@@ -1,0 +1,6 @@
+Sphere · triangle 725 · (385,168,382) · pixel (80,130) · orthographic 224 x 224 · 6000.0.60f1 / Direct3D11
+Vertex 385 Mesh.normal (-0.196600, 0.196523, -0.960587) Mesh.tangent (0.979706, 0.000353, -0.200440, -1.000000)
+GPU vertexOS = nointerpolation firstOS copied from the vertex input; interpolatedWS = IN.normalWS; rgb = linear N view. RENAME: normalOS -> apple.
+NORMAL : NORMAL  errors=0  vertexOS (-0.196600, 0.196523, -0.960587) interpolatedWS (-0.306610, 0.181717, -0.928408) rgb (0.345842, 0.591364, 0.033215)
+TANGENT : TANGENT  errors=0  vertexOS (0.979706, 0.000353, -0.200440) interpolatedWS (0.945171, 0.000434, -0.311899) rgb (0.974815, 0.500218, 0.343315)
+RENAME : TANGENT  errors=0  vertexOS (0.979706, 0.000353, -0.200440) interpolatedWS (0.945171, 0.000434, -0.311899) rgb (0.974815, 0.500218, 0.343315)

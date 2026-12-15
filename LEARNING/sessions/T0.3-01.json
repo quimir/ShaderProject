@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "id": "T0.3-01",
+  "topic": "长度、投影、正弦、面积、正交基、UV 参数化",
+  "requires": "T0.2",
+  "rule": {
+    "minutes": 30,
+    "extra": 10,
+    "methods": "数学题可用任一等价推导。工程题接受行为等价实现，核心行由 YG 写。探索题保存预测、操作、实际变化。",
+    "exclude": "不评措辞、代码风格、尝试次数、可选练习和题面未规定的朝向。环境异常或坏题暂停判定。",
+    "tolerance": "未另注时，有限数逐分量绝对误差 ≤ 0.001，half 或 GPU 实测 ≤ 0.005。计数、选项和布尔值精确匹配。比较线性值，图像仅作证据。"
+  },
+  "segment": {
+    "id": "T0.3-01",
+    "title": "追踪一个法线从网格到屏幕",
+    "kind": "工程",
+    "experiment": "unity",
+    "setup": "SampleScene 的 Sphere，Debugger 选中球内一个像素，世界空间",
+    "watch": "网格 normalOS 示例、插值 normalWS、N、color",
+    "accept": "保存一次读数，非零输入的 N 长度接近 1，color 与当前轴的编码吻合"
+  },
+  "attempts": [
+    {
+      "date": "2026-12-15 16:03:01 +08:00",
+      "result": "通过",
+      "evidence": "YG 实测 Sphere 固定采样点，世界空间 N 页，见 LEARNING/shots/T0.3-01/08-YG-fixed-0.png 和 LEARNING/shots/T0.3-01/09-YG-fixed-120.png。0° 与 120° 的 GPU 读数一致，normalWS=(-0.13100,-0.00125,-0.98614)，N=(-0.13169,-0.00125,-0.99129)，长度约 1.00000，color=(0.43416,0.49937,0.00435)，与 N×0.5+0.5 逐分量误差小于 0.00001。rotatedN 为 T0.4 的 C# 参考，未计入验收。"
+    }
+  ]
+}

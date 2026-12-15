@@ -1,0 +1,79 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>跟着一根法线走 · T0.3-01</title>
+<style>
+*{box-sizing:border-box} body{margin:auto;padding:20px;background:#edf2f5;color:#152f40;max-width:1110px;font:15px/1.65 "Microsoft YaHei",sans-serif}
+h1{font-size:22px;margin:0 0 12px}h1 small{font:14px Consolas;color:#1c836b;margin-right:15px}
+main{display:grid;grid-template-columns:36fr 64fr;border-radius:16px;overflow:hidden;gap:1px;background:#355161}
+section{background:#102838;color:white;padding:16px 20px 12px;min-width:0}b{color:#62e7c5}
+canvas{width:100%;display:block;height:294px;touch-action:none}#close{cursor:grab}#close:active{cursor:grabbing}
+small{font-size:13px;color:#b6cfdc}#lower{margin-top:12px;background:#fff;padding:15px 20px;border-radius:12px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}input{max-width:180px;flex:1;accent-color:#07876b}button{font:inherit;cursor:pointer;background:white;color:#1c4048;border:1px solid #a4bdc4;border-radius:6px;padding:4px 12px}
+#reset{background:#067961;color:white;border-color:#067961}table{width:100%;text-align:left;margin-top:12px;border-collapse:collapse}
+td,th{border-top:1px solid #e5e9ec;padding:6px;font-size:14px}td{font:16px/1.4 Consolas,monospace}
+output{color:#047965;font-weight:bold}summary{cursor:pointer;color:#087464}details{margin-top:10px}#explain{color:#506978;font-size:14px;margin-top:8px}
+@media(max-width:700px){main{grid-template-columns:1fr}body{padding:10px}#globe{height:230px}section{padding:12px}td,th{font-size:12px;padding:4px 2px}#lower{padding:10px}h1{font-size:17px}}
+</style>
+<h1><small>SHADERPROJECT　/　T0.3-01</small>一个像素，三根顶点法线</h1>
+<main><section><b>01</b>　球面的网格　<small>正面</small><canvas id="globe"></canvas><small>白点 P 所在的三角形用黄色标出</small></section>
+<section><b>02</b>　放大同一个三角形　<small>转到侧面看箭头</small><canvas id="close"></canvas><small>拖动白点 P 看权重　·　拖空白处转视角　·　箭头长度按同一比例绘制</small></section></main>
+<div id="lower"><div class="row"><button id="reset">回到像素 (80, 130)</button><button id="mid">移到 AB 中点</button><button id="center">移到重心</button><label for="angle">视角</label><input id="angle" type="range" min="0" max="75" value="58"><output id="deg"></output></div>
+<table><thead><tr><th>顶点编号</th><th>网格法线 normalOS　(x, y, z)</th><th>对 P 的贡献</th></tr></thead><tbody id="rows"></tbody></table>
+<div id="explain">使用 SampleScene 的 Sphere 网格。当前模型旋转为零、缩放为 1，局部轴与世界轴重合。拖动 P 只模拟三角形内的插值，选点依据观察器的正交投影。</div>
+<details id="show"><summary>先预测，再展开看插值结果</summary><p id="answer"></p></details></div>
+<script src="../../lab/vendor/three.min.js"></script><script src="sphere.js"></script>
+<script>
+const $=id=>document.getElementById(id),V=a=>new THREE.Vector3(...a),v=sphere.v.map(V),n=sphere.n.map(V);
+const ids=sphere.t.slice(725*3,725*3+3),p=ids.map(i=>v[i]),N=ids.map(i=>n[i]),rgb=['#60e8c1','#ffb479','#89b5ff'],names=['A','B','C'];
+const sum=(a,w)=>a.reduce((q,x,i)=>q.addScaledVector(x,w[i]),new THREE.Vector3());
+const base=[.407649815,.051325217,.541024968],avg=[1/3,1/3,1/3],ctr=sum(p,avg);
+let weights=base,handle,points,drag;
+function fmt(q){return '('+q.toArray().map(x=>x.toFixed(4)).join(', ')+')'}
+function draw(el,detail){
+ const W=el.clientWidth,H=el.clientHeight,c=el.getContext('2d'),dpi=devicePixelRatio;
+ el.width=W*dpi;el.height=H*dpi;c.scale(dpi,dpi);
+ const r=detail?+$('angle').value*Math.PI/180:0;
+ const k=detail?Math.min((W-70)/.208,(H-62)/.14):Math.min(W-25,H-16)/1.04;
+ function xy(q){const a=detail?q.clone().sub(ctr):q;
+ return [W/2+(a.x*Math.cos(r)-a.z*Math.sin(r))*k-(detail?Math.sin(r)*k*.025:0),H/2-a.y*k]}
+ function poly(ps,fill,edge,l=1){c.beginPath();ps.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));if(ps.length>2)c.closePath();if(fill){c.fillStyle=fill;c.fill()}if(edge){c.strokeStyle=edge;c.lineWidth=l;c.stroke()}}
+ function dot([x,y],r,col){c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fillStyle=col;c.fill()}
+ function text(t,[x,y],col){c.fillStyle=col;c.font='bold 16px Consolas';c.textAlign='center';c.fillText(t,x,y)}
+ function arrow(a,b,col,l){const t=Math.atan2(b[1]-a[1],b[0]-a[0]);poly([a,b],null,col,l);
+ poly([b,...[-.38,.38].map(d=>[b[0]-12*Math.cos(t+d),b[1]-12*Math.sin(t+d)])],col)}
+ const q=xy(sum(p,weights)),pts=p.map(xy);
+ if(!detail){
+  dot([W/2,H/2],k/2,'#163d4e');
+  for(let j=0;j<sphere.t.length;j+=3){const tr=sphere.t.slice(j,j+3).map(i=>v[i]);if(tr.every(x=>x.z<=.001))poly(tr.map(xy),null,'#6190a489',.9)}
+ }else{
+  for(let j=0;j<sphere.t.length;j+=3){const tr=sphere.t.slice(j,j+3).map(i=>v[i]);if(tr.some(x=>p.includes(x)))poly(tr.map(xy),null,'#385260',1)}
+ }
+ poly(pts,detail?'#ffd06822':'#ffbf27ac','#ffda70',detail?2:2.3);
+ if(detail){
+  points=pts;handle=q;
+  pts.forEach((a,i)=>{
+   const b=xy(p[i].clone().addScaledVector(N[i],.098));
+   arrow(a,b,rgb[i],3);dot(a,4,rgb[i]);
+   text(names[i]+' '+ids[i],[a[0]+(i? -17:8),a[1]+(i===1?23:-12)],rgb[i]);
+  });
+  if($('show').open)arrow(q,xy(sum(p,weights).addScaledVector(sum(N,weights),.098)),'#fff',2);
+  text('P',[q[0]+5,q[1]+25],'white')
+ }
+ dot(q,detail?9:5,'#102838');dot(q,detail?6:3.4,'white')
+}
+function paint(){
+ draw($('globe'),false);draw($('close'),true);$('deg').value=$('angle').value+'°';
+ $('rows').innerHTML=ids.map((id,i)=>'<tr><td>'+names[i]+' '+id+'</td><td>'+fmt(N[i])+'</td><td>'+(weights[i]*100).toFixed(2)+'%</td></tr>').join('');
+ const t=sum(N,weights);$('answer').textContent='白色箭头为三根箭头按上表比例相加的结果。归一化前的理论值为 '+fmt(t)+'，长度为 '+t.length().toFixed(6)+'。可在 Shader Debugger 的 normalWS 一行对照原采样点。'
+}
+const canvas=$('close');
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag={point:Math.hypot(handle[0]-e.offsetX,handle[1]-e.offsetY)<24,x:e.offsetX,angle:+$('angle').value}};
+canvas.onpointermove=e=>{if(!drag)return;
+ if(!drag.point)$('angle').value=drag.angle+(e.offsetX-drag.x)*.28;
+ else {const w=THREE.Triangle.getBarycoord(V([e.offsetX,e.offsetY,0]),...points.map(a=>V([...a,0])),new THREE.Vector3()).max(new THREE.Vector3());weights=w.divideScalar(w.x+w.y+w.z).toArray()}
+ paint()
+};
+canvas.onlostpointercapture=()=>drag=null;
+$('reset').onclick=()=>{weights=base;$('angle').value=58;paint()};
+$('mid').onclick=()=>{weights=[.5,.5,0];paint()};$('center').onclick=()=>{weights=avg;paint()};
+$('angle').oninput=$('show').ontoggle=window.onresize=paint;paint();
+</script></html>
