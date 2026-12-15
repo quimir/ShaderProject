@@ -15,12 +15,13 @@ git pull
 
 ```yaml
 当前阶段: 0
-当前任务: T0.1
+当前任务: T0.3
+当前小段: T0.3-01
 任务状态: 未开始          # 未开始 | 进行中 | 已完成
 激活主机: ""              # 开始一段前填主机名，结束前清空
 最后更新: 2026-10-11
 最后一段: 尚未开始
-下一段入口: 从 T0.1 开始，先做向量可视化
+下一段入口: 以当前小段为准
 ```
 
 字段含义：
@@ -28,7 +29,7 @@ git pull
 | 字段 | 用途 |
 |---|---|
 | `当前阶段` / `当前任务` | 现在走到哪个阶段的哪个任务（任务 ID 对应 ROADMAP 与 PROGRESS） |
-| `任务状态` | `进行中` 说明上次没做完，要去 PROGRESS 底部读**尾注**看卡在哪 |
+| `任务状态` | `进行中` 说明上次没做完，要去 PROGRESS 段尾注区读最新一条记录看卡在哪 |
 | `激活主机` | 非空 = 另一台正在用，**先别动**；空 = 可以开工 |
 | `最后更新` / `最后一段` | 上次是何时、做了什么 |
 | `下一段入口` | **最重要的一行**：下次坐下直接照它干，不用回忆 |
@@ -49,35 +50,9 @@ pwsh -NoProfile -File .unity-mcp/unity-mcp.ps1 console -action get -types '["err
 若 MCP 起不来，见 [`../.unity-mcp/UNITY-MCP.md`](../.unity-mcp/UNITY-MCP.md)。
 若看到 Burst `error code 4551`，跑 `pwsh -NoProfile -File .unity-mcp/burst-cache-fix.ps1 -Fix`。
 
-## 4. 干活时的节奏
+## 4. 开课与收尾
 
-```
-[2 分钟] 读上面的状态块 + PROGRESS 底部最后一条尾注
-[25 分钟] 做「当前任务」
-[3 分钟] 收尾（见下）
-```
-
-## 5. 收尾（一段结束必须做，这是同步的关键）
-
-1. **勾选**：把 PROGRESS.md 里对应任务的 `[ ]` 改成 `[x]`（没做完改 `[~]`）。
-2. **写尾注**：在 PROGRESS.md 底部「段尾注」追加一行：
-   `日期 | 时长 | 任务 | 学到什么 / 卡在哪 / 下次从哪接`
-3. **更新顶部状态块**：改 `当前任务`、`任务状态`、`最后更新`、`下一段入口`，清空 `激活主机`。
-4. **提交并推送**：
-
-```powershell
-git add -A
-git commit -m "stage0: T0.1 向量可视化"
-git push
-```
-
-或者直接跑脚本：
-
-```powershell
-pwsh -NoProfile -File LEARNING/sync.ps1 -Task "stage0: T0.1 向量可视化"
-```
-
----
+按 [教学约定](AI-HANDOFF.md) 和 [AGENTS](../AGENTS.md) 执行。先用 `pwsh -File LEARNING/segment.ps1` 预览当前小段，用 -Start 冻结。收尾先记录 Result 和 Evidence，再用 sync.ps1 指定下一段。记录随仓库同步，简报会随之刷新。
 
 ## 6. 远程仓库（已配置完成）
 

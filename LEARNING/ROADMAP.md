@@ -1,182 +1,127 @@
-# 渲染学习路线 · ShaderProject 实战版
+# ShaderProject · 从一个像素到渲染器
 
-> **这本书/课要不要吃透？** 见每条的 `标签` 列。三个档位的定义在
-> [`AI-HANDOFF.md`](AI-HANDOFF.md) 第 4 节：
-> **吃透** = 能自己复述原理并手写实现（占 60% 时间）· **扫读** = 知道有这东西、什么时候用（占 25%）·
-> **工具书** = 按目录查，不通读（占 15%）。
->
-> 任务清单与勾选在 [`PROGRESS.md`](PROGRESS.md)。每段 30–40 分钟。
+[当前进度](PROGRESS.md) · [前九段](lessons/start.md) · [三维实验](lab/index.html) · [方言词典](lessons/dialect.md) · [验收机制](exercises/README.md)
 
-## 0. 起点与目标
+28 个里程碑，86 个独立小段。每段 30 分钟，留 10 分钟弹性。预估用时不包含补课、查证、返工与项目集成，因此不显示虚假的结课倒计时。先打开实验，查资料和提示都允许。阶段最后一个独立任务才用新输入验收。
 
-| 项 | 事实 |
-|---|---|
-| 引擎 | Unity `6000.5.4f1`，URP `17.5.0` |
-| 你的能力 | Unity 工程**熟练**，渲染/Shader**零基础**，愿意做数学推导 |
-| 时间 | 每天 1–4 段 × 30–40 分钟，约 **7 小时/周** |
-| 目标 | **B+A**：把 ShaderProject 做成像样的渲染器；副产品是作品集与面试考点 |
-| 预计总量 | 阶段 0–5 约 **300 小时 ≈ 40 周**（按 7.5 小时/周） |
+主线从 T0.3-01 继续。T1.6–1.7 为 CPU 支线，T5 为光追支线，分别在 T1.1 和 T0.5 后开放。T5.5 需要已完成 T1.5。可以跳回主线，已经保存的实验留在原来的卡上。实施基线为 Unity 6000.0.60f1 和锁定的 URP 17.0.4，其他机器以实际版本为准。参考副本版本单列。
 
-**Unity 基础内容全部砍掉**——不讲 Inspector、不讲 C#、不讲怎么建材质。
+要读一张卡，运行 `pwsh -File LEARNING/segment.ps1 -Id T0.3-04`。本页只列顺序，所有判据统一取自[课程索引](task-knowledge.json)。完成后才看补充材料。视频按[资源索引](resources-index.json)核对，不按记忆引用。
 
----
+## 阶段 0 · 空间与方向
 
-## 阶段 0 · 数学直觉（1 周 · 5 个任务）
-
-> 只求看得懂几何含义，不求推导。每个任务都落成一个能看见的效果。
-
-### 资源
-
-| 资源 | 标签 | 说明与链接 |
+| 里程碑 | 前置 | 按顺序每次只做一项 |
 |---|---|---|
-| 3Blue1Brown《线性代数的本质》 | **吃透** | 中文配音版：[B 站 BV1ys411472E](https://www.bilibili.com/video/BV1ys411472E)。看第 1–4、7–8 集即可 |
-| 3Blue1Brown《微积分的本质》 | **扫读** | [B 站 BV1qW411N7FU](https://www.bilibili.com/video/BV1qW411N7FU)。只求「导数是变化率、积分是累加」 |
-| Freya Holmér — *The Math of Computer Graphics* | **吃透** | [YouTube](https://www.youtube.com/watch?v=MOYiVLEnhrw)（B 站搜「Freya Holmér 图形学数学」有搬运）。点乘/叉乘/矩阵在 shader 里的实际用途 |
-| 《3D 数学基础：图形与游戏开发》 | **工具书** | 原名 *3D Math Primer for Graphics and Game Development*。**注意**：官方英文第 2 版网页版免费挂载在 [gamemath.com](https://gamemath.com/)，可直接在线读，不必买。只看第 4–8 章 |
-| [ShaderToy](https://www.shadertoy.com/) | 练习场 | 在线 GLSL 片段着色器，改参数立刻看到结果，反馈最快 |
+| T0.1 常量颜色 | 无 | 观察颜色分量 → 区分截断与缩放 |
+| T0.2 点乘灰度 | T0.1 | 辨认背光 → 对比背光处理 |
+| T0.3 从像素回到切线空间 | T0.2 | 追踪一个法线从网格到屏幕 → 同一向量换坐标 → 分开投影和余弦 → 从面积看叉乘 → 验证次序与退化 → 区分两种切线来源 → 核对三根方向 |
+| T0.4 矩阵作用于方向 | T0.3 | 观察基向量如何移动 → 把旋转接回 Shader |
+| T0.5 独立空间实验 | T0.4 | 检查变换前的垂直关系 → 独立完成方向可视化 |
 
-### 产物
+<details><summary>本阶段可查的资料</summary>
 
-`Math_Visualize.shader`：把 `dot(N,L)` 画成灰度、把 TBN 三轴染成红绿蓝、手写一次旋转矩阵。
-判据见 `PROGRESS.md` 的 T0.1–T0.5。
+- 3Blue1Brown《线性代数的本质》 · [B 站 BV1ys411472E](https://www.bilibili.com/video/BV1ys411472E)
+- 3Blue1Brown《微积分的本质》 · [B 站 BV1qW411N7FU](https://www.bilibili.com/video/BV1qW411N7FU)
+- Freya Holmér — *The Math of Computer Graphics* · [YouTube](https://www.youtube.com/watch?v=MOYiVLEnhrw)
+- 《3D 数学基础：图形与游戏开发》 · [gamemath.com](https://gamemath.com/)
+- [ShaderToy](https://www.shadertoy.com/)
 
----
+</details>
 
-## 阶段 1 · 光栅化与 Shader 基础（3 周 · 7 个任务）
+## 阶段 1 · 从顶点到光照材质
 
-> **整条路线性价比最高的一段。** 光照公式行必须你自己写。
-
-### 资源
-
-| 资源 | 标签 | 说明与链接 |
+| 里程碑 | 前置 | 按顺序每次只做一项 |
 |---|---|---|
-| **GAMES101 现代计算机图形学入门**（闫令琪） | **主线 · 吃透** | 课程主页 [games-cn.org/intro-graphics](https://games-cn.org/intro-graphics/)，B 站有官方全集。**只精看这几讲**：光栅化、光栅化中的抗锯齿、着色模型、纹理映射、几何。**作业必做** |
-| LearnOpenGL（中文版） | **吃透** | [learnopengl-cn.github.io](https://learnopengl-cn.github.io/) / [英文原版](https://learnopengl.com/)。只看「入门 → 光照」这一段（第 1–5 章） |
-| 《Unity Shader 入门精要》冯乐乐 | **吃透（前半）** | [人民邮电出版社页面](https://www.ptpress.com.cn/shopping/buy?bookId=f0f004f8-1386-44bb-8c22-92c44894de4a) · [出版介绍](https://www.ptpress.com.cn/publishing/book/f0f004f8-1386-44bb-8c22-92c44894de4a)。**只看第 1–8 章**，第 9 章之后偏技巧，全部跳过 |
-| Unity URP 自定义 Shader 官方文档 | **吃透** | [Writing custom shaders in URP](https://docs.unity3d.com/6000.5/Documentation/Manual/urp/writing-custom-shaders-urp.html)。URP 下的正确写法、SRP Batcher 的约束 |
-| Unity URP Renderer Features 官方文档 | **工具书** | [Renderer features](https://docs.unity3d.com/6000.5/Documentation/Manual/urp/renderer-features/renderer-features-landing.html)。阶段 3/4 才用得上 |
-| ShaderToy 入门向作品 | 练习场 | 抄改别人的 raymarching 作品，理解「片元着色器能干嘛」 |
+| T1.1 从顶点到像素 | T0.5 | 定位数据来源 → 建立可切换调试输出 |
+| T1.2 UV 棋盘 | T1.1 | 查看 UV → 构造棋盘 → 观察欠采样 |
+| T1.3 Lambert 漫反射 | T1.2 | 对齐空间 → 手写漫反射因子 |
+| T1.4 Blinn-Phong 高光 | T1.3 | 追踪半程方向 → 手写高光因子 |
+| T1.5 法线贴图材质 | T1.4 | 辨认符号 → 接入解码 → 独立制作光照材质 |
+| T1.6 CPU 三角形填充 | T1.1 | 求重心权重 → 填充 Texture2D |
+| T1.7 CPU 深度缓冲 | T1.6 | 实现深度写入 → 独立验证遮挡 |
 
-### 为什么 GAMES101 是主线
+<details><summary>本阶段可查的资料</summary>
 
-它是唯一把「光栅化到底在算什么」讲到你能自己写出来的免费课程，而且中文。**但不要全看**——
-几何、曲线曲面、动画模拟那几讲跟你的主线无关，跳过。
+- **GAMES101 现代计算机图形学入门**（闫令琪） · [games-cn.org/intro-graphics](https://games-cn.org/intro-graphics/)
+- LearnOpenGL（中文版） · [learnopengl-cn.github.io](https://learnopengl-cn.github.io/) / [英文原版](https://learnopengl.com/)
+- 《Unity Shader 入门精要》冯乐乐 · [人民邮电出版社页面](https://www.ptpress.com.cn/shopping/buy?bookId=f0f004f8-1386-44bb-8c22-92c44894de4a) / [出版介绍](https://www.ptpress.com.cn/publishing/book/f0f004f8-1386-44bb-8c22-92c44894de4a)
+- Unity URP 自定义 Shader 官方文档 · [Writing custom shaders in URP](https://docs.unity3d.com/6000.5/Documentation/Manual/urp/writing-custom-shaders-urp.html)
+- Unity URP Renderer Features 官方文档 · [Renderer features](https://docs.unity3d.com/6000.5/Documentation/Manual/urp/renderer-features/renderer-features-landing.html)
 
-### 产物（T1.1–T1.7）
+</details>
 
-手写棋盘格 → **手写 Lambert** → **手写 Blinn-Phong 高光** → **手写法线贴图 TBN** →
-C# 写一个三角形填充器 → 加 Z-Buffer 让它正确遮挡。
+## 阶段 2 · 微表面与直接光
 
----
-
-## 阶段 2 · PBR（3 周 · 4 个任务，**全吃透**）
-
-| 资源 | 标签 | 说明与链接 |
+| 里程碑 | 前置 | 按顺序每次只做一项 |
 |---|---|---|
-| **Real-Time Rendering 4th**（RTR4）第 9 章 | **吃透** | 官网资源库 [realtimerendering.com](https://www.realtimerendering.com/)。中文版《实时渲染（第 4 版）》，清华大学出版社，[图书详情页](http://www.tup.com.cn/bookscenter/book_08077601.html) · [文轩购买](https://item.winxuan.com/1204313880) · [天珑（ISBN 9787302661276）](https://www.tenlong.com.tw/products/9787302661276)。**只精读第 9 章**，其余按需查 |
-| RTR4 社区中文翻译 | **扫读** | [Real-Time-Rendering-4th-CN](https://github.com/Morakito/Real-Time-Rendering-4th-CN)（GitHub，含 PDF release）。中文对照用，术语以纸质版为准 |
-| **Google Filament — 材质系统文档** | **吃透（口径）** | [google.github.io/filament/Materials.html](https://google.github.io/filament/Materials.html)。工业级 PBR 实现口径，比教材贴工程 |
-| Sébastien Lagarde — PBR 推导 | **吃透（推导）** | [Frostbite 的 PBR 系列](https://seblagarde.wordpress.com/)。看完能解释「公式为什么长这样」 |
-| **Physically Based Rendering (PBRT) 4th** | **工具书** | [pbr-book.org](https://pbr-book.org/)（官网**在线免费**）。第 4 版起可免费在线读。查 BRDF/采样/蒙特卡洛的定义 |
-| Disney BRDF Explorer | 工具 | [github.com/wdas/brdf](https://github.com/wdas/brdf)。直观对比 GGX / Phong / Beckmann |
+| T2.1 从入射光到 BRDF | T1.5 | 建立线性观测 → 离散近似积分 → 分离各项 |
+| T2.2 GGX 分布 | T2.1 | 检查粗糙度参数 → 手写 D → 观察峰值 |
+| T2.3 组装直接光 | T2.2 | 手写 Schlick F → 手写 Smith G → 接入材质 → 组合 BRDF |
+| T2.4 分项调试与材质球 | T2.3 | 接入变体 → 独立核对材质球 |
 
-### 产物（T2.1–T2.4）
+<details><summary>本阶段可查的资料</summary>
 
-**手写 Cook-Torrance**：`D_GGX` + `Smith G` + `Schlick F` 三项全部自己写。
-再做 keyword 切换的调试可视化（分别显示 D / G / F / NdotV）。
+- **Real-Time Rendering 4th**（RTR4） · [realtimerendering.com](https://www.realtimerendering.com/) / [图书详情页](http://www.tup.com.cn/bookscenter/book_08077601.html) / [文轩购买](https://item.winxuan.com/1204313880) / [天珑（ISBN 9787302661276）](https://www.tenlong.com.tw/products/9787302661276)
+- RTR4 社区中文翻译 · [Real-Time-Rendering-4th-CN](https://github.com/Morakito/Real-Time-Rendering-4th-CN)
+- **Google Filament — 材质系统文档** · [google.github.io/filament/Materials.html](https://google.github.io/filament/Materials.html)
+- Sébastien Lagarde — PBR 推导 · [Frostbite 的 PBR 系列](https://seblagarde.wordpress.com/)
+- **Physically Based Rendering (PBRT) 4th** · [pbr-book.org](https://pbr-book.org/)
+- Disney BRDF Explorer · [github.com/wdas/brdf](https://github.com/wdas/brdf)
 
----
+</details>
 
-## 阶段 3 · 阴影与全局光照（3 周 · 4 个任务）
+## 阶段 3 · 阴影与屏幕空间效果
 
-| 资源 | 标签 | 说明与链接 |
+| 里程碑 | 前置 | 按顺序每次只做一项 |
 |---|---|---|
-| **GAMES202 高质量实时渲染**（闫令琪） | **主线 · 吃透** | 课程主页 [games-cn.org/games202](https://games-cn.org/games202/)。**重点**：实时阴影、实时 GI、降噪。同样**不做全部作业**，挑阴影与降噪两讲 |
-| RTR4 第 7 章（阴影）、第 11 章（GI） | 工具书 | 同上官网/中文版 |
-| **Ray Tracing Gems I / II** | **扫读** | [realtimerendering.com/raytracinggems](https://www.realtimerendering.com/raytracinggems/)。**免费 PDF**，降噪与采样实践，读起来很快 |
-| Sebastian Lague — 阴影/球谐光照系列 | **扫读** | [YouTube 频道](https://www.youtube.com/c/SebastianLague)。动手向，直观 |
-| Acerola — 图形学系列 | **扫读** | [YouTube 频道](https://www.youtube.com/c/Acerola_t)。每集讲一个具体问题（如为什么阴影会有锯齿） |
+| T3.1 手写阴影贴图 | T2.4 | 建立深度观测 → 统一深度约定 → 手写比较 → 测试偏移 → 手写 PCF |
+| T3.2 级联阴影 | T3.1 | 划分两级 → 绑定两张深度图 → 混合级联 |
+| T3.3 屏幕空间遮蔽 | T3.1 | 重建位置 → 生成半球方向 → 接入遮蔽 Pass |
+| T3.4 屏幕空间反射 | T3.3, T3.2 | 生成反射射线 → 检查命中 → 验证滤波 → 独立组装场景 |
 
-### 产物（T3.1–T3.4）
+<details><summary>本阶段可查的资料</summary>
 
-**手写 Shadow Map**（不用 URP 自带）→ CSM 级联 → SSAO 做成 Renderer Feature → SSR + 降噪。
+- **GAMES202 高质量实时渲染**（闫令琪） · [games-cn.org/games202](https://games-cn.org/games202/)
+- **Ray Tracing Gems I / II** · [realtimerendering.com/raytracinggems](https://www.realtimerendering.com/raytracinggems/)
+- Sebastian Lague — 阴影/球谐光照系列 · [YouTube 频道](https://www.youtube.com/c/SebastianLague)
+- Acerola — 图形学系列 · [YouTube 频道](https://www.youtube.com/c/Acerola_t)
 
----
+</details>
 
-## 阶段 4 · 渲染管线工程（3 周 · 3 个任务）
+## 阶段 4 · 渲染管线工程
 
-| 资源 | 标签 | 说明与链接 |
+| 里程碑 | 前置 | 按顺序每次只做一项 |
 |---|---|---|
-| **URP 源码** | **吃透（读源码）** | [Unity-Technologies/Graphics](https://github.com/Unity-Technologies/Graphics)（GitHub）。本地也有一份：`Library/PackageCache/com.unity.render-pipelines.universal@*/`。**这一步躲不掉** |
-| URP 官方文档（自定义渲染） | 工具书 | [Customizing URP](https://docs.unity.com/en-us/engine/6000.6/manual/render-pipelines/universal-render-pipeline/customizing-urp) |
-| RTR4 第 17–20 章 | 工具书 | Pipeline / Deferred / Image Effects / NPR |
-| **Advances in Real-Time Rendering**（SIGGRAPH 年度课程） | **扫读** | [advances.realtimerendering.com](https://advances.realtimerendering.com/)。**免费**，每年前沿且工程化 |
-| GDC Vault 渲染专题 | 扫读 | [gdcvault.com](https://www.gdcvault.com/)（部分免费） |
-| GPUOpen / NVIDIA 技术博客 | 工具书 | [gpuopen.com](https://gpuopen.com/) |
+| T4.1 可调度的描边 | T3.4 | 识别 Pass 顺序 → 声明资源依赖 → 法线外扩 → 深度边缘 |
+| T4.2 延迟渲染 | T4.1 | 写多目标 → 还原法线 → 接回光照 → 估算带宽 |
+| T4.3 后处理和性能基线 | T4.2 | 分离亮部 → 实现 Bloom → 接入色调映射 → 检查调色 → 独立记录性能基线 |
 
-### 产物（T4.1–T4.3）
+<details><summary>本阶段可查的资料</summary>
 
-描边 Renderer Feature → 手写 Deferred G-Buffer + 光照 pass → 后处理链 + **性能基线表**。
-判据：看到 Profiler 里某个 pass 变贵，能定位到自己的哪个 Feature；没有数据的优化都是猜测。
+- **URP 源码** · [Unity-Technologies/Graphics](https://github.com/Unity-Technologies/Graphics)
+- URP 官方文档（自定义渲染） · [Customizing URP](https://docs.unity.com/en-us/engine/6000.6/manual/render-pipelines/universal-render-pipeline/customizing-urp)
+- **Advances in Real-Time Rendering**（SIGGRAPH 年度课程） · [advances.realtimerendering.com](https://advances.realtimerendering.com/)
+- GDC Vault 渲染专题 · [gdcvault.com](https://www.gdcvault.com/)
+- GPUOpen / NVIDIA 技术博客 · [gpuopen.com](https://gpuopen.com/)
 
----
+</details>
 
-## 阶段 5 · 光线追踪（3 周 · 5 个任务，可与阶段 2–3 并行）
+## 阶段 5 · 光线追踪
 
-| 资源 | 标签 | 说明与链接 |
+| 里程碑 | 前置 | 按顺序每次只做一项 |
 |---|---|---|
-| **Ray Tracing in One Weekend**（三册） | **主线 · 吃透** | [raytracing.github.io](https://raytracing.github.io/)（官网**在线免费**，三册：《In One Weekend》《The Next Week》《The Rest of Your Life》）。最好的入门，`The Rest of Your Life` 专门讲重要性采样 |
-| **PBRT 4th** 第 2 章（蒙特卡洛）、第 8 章（采样） | **吃透** | [pbr-book.org](https://pbr-book.org/)（在线免费）。采样理论与积分器的权威 |
-| Veach 1997 博士论文（MIS 源头） | 工具书 | [graphics.stanford.edu](https://graphics.stanford.edu/papers/veach_thesis/)。读第 9 章多重重要性采样 |
-| GAMES101 的光追部分 | 吃透 | 同上，Whitted 光线追踪 + 路径追踪几讲 |
-| 闫令琪 GAMES202 的降噪部分 | 吃透 | 同上 |
+| T5.1 CPU 光线求交 | T0.5 | 观察相机射线 → 手写求交 → 处理未命中 |
+| T5.2 反弹与材质 | T5.1 | 验证镜面 → 验证漫反射采样 → 限制反弹 |
+| T5.3 GPU 渐进路径追踪 | T5.2 | 核对采样权重 → 验证线程覆盖 → 对照 CPU 命中 → 渐进累积 |
+| T5.4 降噪 | T5.3 | 测量噪声 → 限制历史 → 邻域滤波 |
+| T5.5 两条渲染路径对照 | T5.4, T1.5 | 对齐相机 → 独立对比辐射结果 |
 
-### 产物（T5.1–T5.5）
+<details><summary>本阶段可查的资料</summary>
 
-CPU 路径追踪 → 递归反弹 → **搬进 Compute Shader 做渐进式渲染** → 降噪 → 与光栅化结果对账。
-判据：能解释为什么噪点收敛是 1/√N，以及 MIS 解决了什么问题。
+- **Ray Tracing in One Weekend**（三册） · [raytracing.github.io](https://raytracing.github.io/)
+- **PBRT 4th** （蒙特卡洛）、（采样） · [pbr-book.org](https://pbr-book.org/)
+- Veach 1997 博士论文（MIS 源头） · [graphics.stanford.edu](https://graphics.stanford.edu/papers/veach_thesis/)
 
----
+</details>
 
-## 阶段 6+ · 长期延后（**当前不做**）
-
-以下内容现在碰会拖垮主线，触发条件是阶段 0–5 走完，或出现明确求职指向：
-
-| 资源 | 标签 | 链接 |
-|---|---|---|
-| **GAMES104 现代游戏引擎**（王希） | 分阶段吃透 | [games104.boomingtech.com](https://games104.boomingtech.com/)（中文最好的引擎课，免费） |
-| 《游戏引擎架构》Jason Gregory | 工具书 | 第 11 章讲渲染在引擎中的位置 |
-| **GPU Gems 1–3** | 扫读 | [NVIDIA 免费在线](https://developer.nvidia.com/gpugems/gpugems3/contributors) |
-| 《Interactive Computer Graphics》(Angel) | 工具书 | [官网](https://www.cs.unm.edu/~angel/BOOK/INTERACTIVE_COMPUTER_GRAPHICS/)。**买前核对官网当前版次**，教材换代很快 |
-| 《Computer Graphics: Principles and Practice》 | 工具书 | 经典大部头，按需查 |
-| Real-Time Shadows（SIGGRAPH 课程） | 扫读 | [sites.cs.ucsb.edu/~lingqi](https://sites.cs.ucsb.edu/~lingqi/)（闫令琪讲课资料） |
-
----
-
-## 三条最容易走错的路
-
-1. **只看课不写代码。** GAMES101 的作业一定要做；光栅化器自己写一遍，胜过看十遍视频。
-2. **过早追高级特效。** SSR、体积雾很酷，但 BRDF 没搞懂就写，只会得到「能跑但不对」的结果。
-3. **不读源码。** 阶段 4 起必须读 URP 源码，shader 只是冰山一角，管线怎么调度资源才是大头。
-
----
-
-## 实用提示
-
-- **免费优先**：PBRT 4th、Ray Tracing in One Weekend、Ray Tracing Gems 全部官网免费在线，先读这些。
-- **教材版次**：Angel 的 *Interactive Computer Graphics*、RTR 系列都有多版，**买前核对出版社官网当前版次**，别按记忆下单。
-- **视频不要全看**：标注「扫读」的直接 1.5–2 倍速过一遍，不写代码不做笔记。你只有 7 小时/周，
-  把时间留给「吃透」档。
-
----
-
-## 仓库内相关文件
-
-| 文件 | 作用 |
-|---|---|
-| [`PROGRESS.md`](PROGRESS.md) | 进度清单（勾选）+ 机器可读状态块（AI 入口） |
-| [`AI-HANDOFF.md`](AI-HANDOFF.md) | AI 教法规约：时间模型、理论对话法、代码分工、多机协作 |
-| [`notes/`](notes/) | 你的推导与小结（阶段产物） |
-| [`shots/`](shots/) | 每个阶段的验证截图（作品集素材） |
-| `../.unity-mcp/UNITY-MCP.md` | MCP 通道说明、协议坑、自检命令 |
-| `../.unity-mcp/unity-mcp.ps1` | 脚本桥：建 shader / 读控制台 / 截图 |
+引擎架构、底层图形 API 与通读教材留到主线以后。

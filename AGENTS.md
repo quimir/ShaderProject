@@ -9,7 +9,7 @@
 
 两个目标并行：
 
-1. **Unity 渲染项目**：`Assets/` 是一个 URP 工程（Unity 6000.5.4f1 / URP 17.5.0），
+1. **Unity 渲染项目**：`Assets/` 是一个 URP 工程（按 ProjectVersion.txt 和 packages-lock.json 核实实际版本，参考副本为 URP 17.5.0），
    正在按学习路线逐步长成一个自研渲染器。
 2. **渲染学习体系**：`LEARNING/` 记录路线、进度与教法规约。学习者（YG，GitHub 账号 `quimir`）
    **Unity 工程熟练、渲染零基础**，每天只有 1–4 段、每段 30–40 分钟的碎片时间。
@@ -28,10 +28,10 @@ pwsh -NoProfile -File LEARNING/sync.ps1 -Resume            # 打印当前状态�
 
 读 **`.daily/TODAY.md`** —— 这是稳定入口，永远是最新一期。内容包含：
 
-- 进度总览（当前任务、完成度 N/M、剩余预估小时数）
+- 进度总览（当前任务、完成度 N/M、当前小段）
 - 昨天学了什么（来自 PROGRESS.md 的段尾注）
-- 今天要学什么（当前任务原文 + 下一段入口 + 产物与判据）
-- **这一课的知识坐标**（数学知识 + 图形学归属 + 要掌握的东西，来自 `LEARNING/task-knowledge.json`）
+- 今天要学什么（当前小段 + 下一段入口 + 冻结条件）
+- **这一课的条件**（前置知识、输入、观察量与验收，来自 `LEARNING/task-knowledge.json`）
 - **课后补充**（仅当任务已完成：具体讲次/章节 + 小练习，来自 `LEARNING/task-supplements.json`）
 - 上次留下的待验证清单（来自 `LEARNING/notes/shader-math.md`）
 
@@ -48,7 +48,7 @@ pwsh -NoProfile -File LEARNING/sync.ps1 -Resume            # 打印当前状态�
 ```text
 当 AI 读到这个自动化任务时：
   ① 先检查当前壳有没有「创建定时/自动化任务」的能力
-  ② 有   → 用当前壳的原生机制创建它（各壳机制不同，按自己的来）
+  ② 有   → 先查重，未创建时才用当前壳的原生机制创建它（各壳机制不同，按自己的来）
   ③ 没有 → 就不创建；只保证 .daily/TODAY.md 能按需生成即可
   ④ 任何情况下都不要去动操作系统级的调度器（Windows 计划任务 / cron / launchd 等）
 ```
@@ -67,45 +67,23 @@ pwsh -NoProfile -File LEARNING/sync.ps1 -Resume            # 打印当前状态�
 
 ## 4. 教法规约（不可替换）
 
-详见 [`LEARNING/AI-HANDOFF.md`](LEARNING/AI-HANDOFF.md)，核心五条：
+必读 [AI-HANDOFF](LEARNING/AI-HANDOFF.md)。从 [九段讲义](LEARNING/lessons/start.md)、[实验室](LEARNING/lab/index.html) 和 [方言词典](LEARNING/lessons/dialect.md) 进入。
 
-1. **时间模型**：任务按 30–40 分钟粒度切。每段 = 2 分钟读状态 → 25 分钟核心动作 →
-   3 分钟写尾注并提交。**不要布置需要连续 90 分钟的任务。**
-2. **新概念必须先讲清再动手（数学四段式）**：每段开工的第一件事是**讲知识点**，不是抛问题、更不是抛代码。
-   按 `AI-HANDOFF.md` 第 3 节，对本任务涉及的每个新概念逐个走一遍：
-   ① 它在算什么（一句话直观含义，**不先上公式**）② 对应什么数学 + **几何意义**
-   ③ 这个场景为什么用它（换掉它会怎样）④ 链接（优先中文、可免费访问；讲次号只能引自
-   `LEARNING/resources-index.json`，**禁止编造时间戳**）。
-   ⚠️ 简报 3b 节和 `task-knowledge.json` 的 `math / graphics / learn` 只是**知识点坐标（标签）**，
-   **不等于知识点本身**——照抄标签就跳去提问/动手＝漏教，视为违规。
-   讲完仍然**不许替他算**：给定义、给几何意义、给链接，然后让他猜、让他验证。
-3. **理论必须先问思路再纠正**：不要直接给正确推导。先问「你觉得根源在哪」，
-   等回答，然后指出**他在哪一步引入了错误假设**，再给推导，最后让他复述。
-4. **代码分工**：光照公式、BRDF 各项、TBN 变换、阴影采样、重要性采样 —— 这些**核心行由他手写**，
-   你只给带 `// TODO(YG)` 留空的骨架；`Properties`、`#pragma`、`CBUFFER`、C# 样板由你写。
-   写完必须审代码 + 截图验证。
-5. **判据必须可证伪**：每条判据要么能算出唯一答案（数值 / 二选一 / 能在工程文件里 grep 到），
-   要么能现场观测（改一行→看画面）。**禁止**「能说清 X 相对于什么」「理解了 Y」这类措辞判据，
-   也禁止凭记忆引用讲次/章节。题目落在 `LEARNING/exercises/S0-quiz.json`，
-   做题入口是 Unity 菜单 `Window ▸ Shader Learning ▸ 练习题`。
-   理由与事故复盘见 `AI-HANDOFF.md` 第 3 节「出题与判据：四条硬规则」。
-   ⚠️ 已写出坏判据时不要靠「再答一次」补救：作废旧判据、改写成可计算的题，并写清原来为什么判错。
+1. 每段 30 分钟，最多额外 10 分钟。学习开始用 `pwsh -File LEARNING/segment.ps1 -Start` 冻结小段、公开输入、允许实现、容差和不评分内容。
+2. 逐项讲直观、前置、三维演示、数学原理、Shader 实现与实验。先讲后问，等思路再纠正第一处错误假设，另用简单例子完整走一遍，最后复述。链接及证据按资源索引核验。
+3. 光照、BRDF、TBN、矩阵、阴影和重要性采样核心由 YG 手写，AI 只写带 // TODO(YG) 的骨架。必须审代码和截图。
+4. 数学判数值，工程判行为，探索留证据。日常允许提示，阶段末单独验收。不得因措辞、环境问题或主观预期扣分，坏题作废、订正并留原因。练习题均为可选。跨机沿用冻结卡。
 
 ## 5. 一段学习结束的收尾（必须做）
 
+以下为格式示例，替换为实际读数、时长和下一段。支线带 -Id。同步前检查无关改动，收尾会 git add -A 并推送。
+
 ```powershell
-pwsh -NoProfile -File LEARNING/sync.ps1 `
-  -Message "stage0: T0.1 向量可视化完成" `
-  -Task T0.1 -Minutes 30 `
-  -NextTask T0.2 -NextState 未开始 `
-  -NextEntry "给 Math_Visualize 接入世界法线，输出 dot(N,L) 灰度" `
-  -Note "搞懂了 dot 越接近 1 越亮；下次直接改 frag 里的 return"
+pwsh -File LEARNING/segment.ps1 -Result 通过 -Evidence "本次实测读数与路径"
+pwsh -NoProfile -File LEARNING/sync.ps1 -Message "stage0: 追踪法线" -Task T0.3 -Minutes 30 -NextTask T0.3 -NextSegment T0.3-02 -NextState 进行中 -NextEntry "打开坐标系实验" -Note "实际收获和下一步"
 ```
 
-它做四件事：更新状态块、追加尾注、`git add -A` + commit + **自动 push（由 git 钩子负责）**、
-顺带自检 Unity MCP 通道。没做完就用 `-NextState 进行中`。
-
-跳过自动推送：提交前设 `$env:GIT_SKIP_AUTOPUSH='1'`。
+未完成用「继续」或「待验证」，保留段号。跳过推送同时设 `$env:GIT_SKIP_AUTOPUSH='1'` 和 -NoPush。
 
 ## 6. 可用工具
 
@@ -158,11 +136,12 @@ pwsh -NoProfile -File .unity-mcp/burst-cache-fix.ps1 -Fix   # 备份并清除被
 
 | 工具 | 位置 | 用途 |
 |---|---|---|
+| **片元观察器** | Window ▸ Shader Learning ▸ Shader Debugger | FlatColor 独立正交预览，分开 GPU 实测与 C# 参考 |
 | **Shader 学习检视器** | `Assets/Editor/ShaderLearningInspector.cs`，菜单 `Window ▸ Shader Learning ▸ Shader Inspector` | 看预处理后代码、编译器生成的 HLSL、逐 Pass stage 与关键字、单变体编译与消息 |
 | **切线空间可视化** | `Assets/Editor/VertexFrameGizmos.cs`，菜单 `Tools ▸ Shader Learning ▸ Vertex Frames ▸ …` | 选中带 MeshFilter 的物体，在 Scene 视图把**每个顶点**的 T/B/N 画成红/绿/蓝三根箭头。**三条轴可分别开关**（`总开关` + `显示 T/B/N`，后三者快捷键 Ctrl+Alt+1/2/3），想「只看一根轴」就关掉另外两个；`VertexStride` 采样、`ArrowLength` 调长度。讲「切线空间 / 法线贴图为什么相对表面」时先用它。**必须用 `SceneView.duringSceneGui` + `Handles` 实现**：`[DrawGizmo]`/`OnDrawGizmos` 那套渲染通道**不进 MCP 的 Scene 视图截图**（截到的只有 GUI 通道，Transform 工具能看到），改完没法验证 |
 | **URP 官方参考副本** | `LEARNING/reference/urp-shaders/*.txt` | 11 个最值得学的 URP HLSL（BRDF / Lighting / Shadows / GI …），加 `.txt` 后缀所以不参与编译，但可搜索、可读、AI 能直接查 |
-| **练习题 + 判分** | `LEARNING/exercises/S0-quiz.json` + `Assets/Editor/LearningQuizWindow.cs`；菜单 `Window ▸ Shader Learning ▸ 练习题`、`Tools ▸ Shader Learning ▸ 练习题自检` | 14 道题全部有唯一答案。数值题带 `recompute` 会被窗口**独立重算**：重算与答案不符时顶部报「题卡自检失败」——那是题目错了，不是答错了。资料页在 `LEARNING/lessons/` |
-| **切线探针** | `Assets/Editor/TangentSpaceProbe.cs`；菜单 `Tools ▸ Shader Learning ▸ 切线探针` | 只用顶点位置 + UV 反解切线，与 `mesh.tangents` 比夹角，并验证 URP 的 `sgn·cross(N,T)`。把「切线空间相对什么」从争论变成一次测量（内置球实测：平均差 1.9°，公式同向率 99.96%），读数写到 `LEARNING/notes/tangent-probe-last.txt` |
+| **练习题 + 判分** | `LEARNING/exercises/S0-quiz.json` + `Assets/Editor/LearningQuizWindow.cs`；菜单 `Window ▸ Shader Learning ▸ 练习题`、`Tools ▸ Shader Learning ▸ 练习题自检` | 17 道可选练习，含行为等价检查。数值题带 `recompute` 会被窗口**独立重算**：重算与答案不符时顶部报「题卡自检失败」——那是题目错了，不是答错了。资料页在 `LEARNING/lessons/` |
+| **切线探针** | `Assets/Editor/TangentSpaceProbe.cs`；菜单 `Tools ▸ Shader Learning ▸ 切线探针` | 只用顶点位置 + UV 反解切线，与 `mesh.tangents` 比夹角，并验证 URP 的 `sgn·cross(N,T)`。把「切线空间相对什么」从争论变成一次测量（内置球实测：平均差 1.9°，公式角点符号符合率 99.96%），读数写到 `LEARNING/notes/tangent-probe-last.txt` |
 | **参考索引** | `LEARNING/reference/README.md` | 哪个文件对应哪个学习阶段、该搜什么关键词 |
 | **刷新脚本** | `LEARNING/reference/refresh-urp-reference.ps1` | Unity 升级 URP 后重跑，更新参考副本 |
 

@@ -1,140 +1,1129 @@
 {
-  "_说明": "任务知识卡：每个 T 任务对应的数学知识、图形学领域、以及要掌握的东西。供 daily-brief.ps1 读取，写进简报，任何壳（DSH/ZCode/其他）都能自动带上，不依赖谁记得。",
-  "_字段": {
-    "math": "本任务必需的数学知识（先讲这些，再动手）",
-    "graphics": "在图形学里属于哪一部分（术语对齐 GAMES101/202 的章节命名，便于你去课程里定位）",
-    "learn": "这一课你要真正掌握的东西"
+  "version": 2,
+  "defaults": {
+    "minutes": 30,
+    "extra": 10,
+    "methods": "数学题可用任一等价推导。工程题接受行为等价实现，核心行由 YG 写。探索题保存预测、操作、实际变化。",
+    "exclude": "不评措辞、代码风格、尝试次数、可选练习和题面未规定的朝向。环境异常或坏题暂停判定。",
+    "tolerance": "未另注时，有限数逐分量绝对误差 ≤ 0.001，half 或 GPU 实测 ≤ 0.005。计数、选项和布尔值精确匹配。比较线性值，图像仅作证据。"
   },
   "tasks": {
     "T0.1": {
-      "math": "三维向量、RGBA 颜色模型、颜色分量与显示器发光元件的关系、值域钳制（clamp vs normalize）",
-      "graphics": "颜色与显示基础 · 着色器输出约定",
-      "learn": "片元着色器输出的是「一个数值」；颜色是三个独立通道而非混合；越界值被钳制"
+      "name": "常量颜色",
+      "track": "主线",
+      "requires": [],
+      "math": "RGBA、标量与向量、值域",
+      "graphics": "片元输出",
+      "segments": [
+        {
+          "id": "T0.1-01",
+          "title": "观察颜色分量",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "常量 RGB (0.6,0.8,0)，只改 R",
+          "watch": "线性输出 RGB",
+          "accept": "G、B 不变"
+        },
+        {
+          "id": "T0.1-02",
+          "title": "区分截断与缩放",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "同一 LDR 目标，分别输出 R=3 和 −1",
+          "watch": "显示端 R",
+          "accept": "记录两张图的饱和端点"
+        }
+      ],
+      "learn": "区分截断与缩放"
     },
     "T0.2": {
-      "math": "点乘的代数定义与几何定义、余弦定理、向量归一化（长度与方向的分离）、点乘的符号与夹角关系",
-      "graphics": "着色模型与漫反射（GAMES101「着色/Shading」）· 光源与表面朝向几何",
-      "learn": "dot(N,L) 就是 cosθ；为什么归一化是点乘的前提；背光侧为负数的成因"
+      "name": "点乘灰度",
+      "track": "主线",
+      "requires": [
+        "T0.1"
+      ],
+      "math": "长度、投影、余弦、钳制",
+      "graphics": "直接光照",
+      "segments": [
+        {
+          "id": "T0.2-01",
+          "title": "辨认背光",
+          "kind": "数学",
+          "experiment": "dot",
+          "setup": "单位 N，L 从同向转到反向",
+          "watch": "点积",
+          "accept": "两端分别接近 +1、−1"
+        },
+        {
+          "id": "T0.2-02",
+          "title": "对比背光处理",
+          "kind": "数学",
+          "experiment": "dot",
+          "setup": "球体背光区，切换 abs 和 saturate",
+          "watch": "灰度",
+          "accept": "保存同一背光点的两种结果"
+        }
+      ],
+      "learn": "对比背光处理"
     },
     "T0.3": {
-      "math": "叉乘、右手定则、正交性、正交基（切空间三条轴的相互垂直关系）",
-      "graphics": "坐标空间与切线空间 · 法线贴图的数学基础（GAMES101「纹理映射」延伸）",
-      "learn": "TBN 三条轴各自是什么；为什么法线贴图必须放在切空间里"
+      "name": "从像素回到切线空间",
+      "track": "主线",
+      "requires": [
+        "T0.2"
+      ],
+      "math": "长度、投影、正弦、面积、正交基、UV 参数化",
+      "graphics": "几何与片元数据流",
+      "segments": [
+        {
+          "id": "T0.3-01",
+          "title": "追踪一个法线从网格到屏幕",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "SampleScene 的 Sphere，Debugger 选中球内一个像素，世界空间",
+          "watch": "网格 normalOS 示例、插值 normalWS、N、color",
+          "accept": "保存一次读数，非零输入的 N 长度接近 1，color 与当前轴的编码吻合"
+        },
+        {
+          "id": "T0.3-02",
+          "title": "同一向量换坐标",
+          "kind": "数学",
+          "experiment": "vector",
+          "setup": "世界箭头 (1,1,0)，局部基绕 Z 从 0° 转到 90°",
+          "watch": "世界向量、局部读数、长度",
+          "accept": "两次世界箭头和长度相同，局部读数不同"
+        },
+        {
+          "id": "T0.3-03",
+          "title": "分开投影和余弦",
+          "kind": "数学",
+          "experiment": "dot",
+          "setup": "固定非直角方向，将第二根非零向量的长度加倍",
+          "watch": "原始点乘、单位点乘",
+          "accept": "前者加倍，后者不变"
+        },
+        {
+          "id": "T0.3-04",
+          "title": "从面积看叉乘",
+          "kind": "数学",
+          "experiment": "cross",
+          "setup": "固定非零底边，拖动另一根箭头，取两组不平行输入",
+          "watch": "高、面积、叉积模长",
+          "accept": "两次底乘高均与叉积模长相等"
+        },
+        {
+          "id": "T0.3-05",
+          "title": "验证次序与退化",
+          "kind": "数学",
+          "experiment": "cross",
+          "setup": "交换两根不平行箭头，再选平行预设",
+          "watch": "原始叉积、单位方向",
+          "accept": "反序时互为相反数，平行时原始长度为 0，单位方向标为未定义"
+        },
+        {
+          "id": "T0.3-06",
+          "title": "区分两种切线来源",
+          "kind": "数学",
+          "experiment": "tbn",
+          "setup": "固定球面非极点，UV 方向转 90° 并重建参考轴，世界 up 不动",
+          "watch": "构造 T、UV 基 T、N",
+          "accept": "保存两次读数，构造 T 和 N 不变，UV 基 T 转 90°"
+        },
+        {
+          "id": "T0.3-07",
+          "title": "核对三根方向",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "Sphere 同一非极点，世界 up 为 Y，依次输出 T/B/N，沿用手写顺序",
+          "watch": "raw、T、B、N、color",
+          "accept": "三张分图，每根轴长度接近 1，彼此点乘接近 0，颜色逐分量等于所选轴乘 0.5 加 0.5，固定朝向与参考一致"
+        }
+      ],
+      "learn": "核对三根方向"
     },
     "T0.4": {
-      "math": "矩阵乘法、行主序与列主序、旋转矩阵、顺序敏感（不满足交换律）、齐次坐标与平移",
-      "graphics": "几何变换与坐标空间 · MVP 变换链",
-      "learn": "mul(M,v) 与 mul(v,M) 的差别；为什么变换顺序不能随便换"
+      "name": "矩阵作用于方向",
+      "track": "主线",
+      "requires": [
+        "T0.3"
+      ],
+      "math": "基、线性组合、旋转、非均匀缩放、复合顺序",
+      "graphics": "空间变换",
+      "segments": [
+        {
+          "id": "T0.4-01",
+          "title": "观察基向量如何移动",
+          "kind": "数学",
+          "experiment": "matrix",
+          "setup": "XY 平面，(1,1,0)，Z 转 90°，X 倍率 2，交换操作次序",
+          "watch": "变换后的两根基、输出",
+          "accept": "两组结果不同，分别等于各自两根基之和"
+        },
+        {
+          "id": "T0.4-02",
+          "title": "把旋转接回 Shader",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "绕 Z 正向 90°，单位缩放，选非轴向向量，列向量约定",
+          "watch": "mul 输出、TransformDirection",
+          "accept": "手写矩阵的结果与相同旋转的 Unity 参考逐分量相符，留对照图"
+        }
+      ],
+      "learn": "把旋转接回 Shader"
     },
     "T0.5": {
-      "math": "本阶段全部概念的自我复述（不引入新内容）",
-      "graphics": "阶段 0 总复习",
-      "learn": "能用自己的话把向量、点乘、叉乘、矩阵变换串成一条线"
+      "name": "独立空间实验",
+      "track": "主线",
+      "requires": [
+        "T0.4"
+      ],
+      "math": "单位向量、叉乘、旋转",
+      "graphics": "空间可视化",
+      "segments": [
+        {
+          "id": "T0.5-01",
+          "title": "检查变换前的垂直关系",
+          "kind": "数学",
+          "experiment": "matrix",
+          "setup": "非轴向单位 N，自选辅助轴",
+          "watch": "T 长度、N·T",
+          "accept": "长度接近 1，点积接近 0，两个朝向均可"
+        },
+        {
+          "id": "T0.5-02",
+          "title": "独立完成方向可视化",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "新输入 N=normalize(float3(1,2,3))，绕 Z 转 30°",
+          "watch": "旋转前后 N、T",
+          "accept": "手写核心变换并保存分图，长度和垂直关系保持，旋转后 N 与参考一致",
+          "independent": true
+        }
+      ],
+      "learn": "独立完成方向可视化"
+    },
+    "T1.1": {
+      "name": "从顶点到像素",
+      "track": "主线",
+      "requires": [
+        "T0.5"
+      ],
+      "math": "坐标、齐次除法、插值",
+      "graphics": "ShaderLab、HLSL 和 URP",
+      "segments": [
+        {
+          "id": "T1.1-01",
+          "title": "定位数据来源",
+          "kind": "数学",
+          "experiment": "interpolate",
+          "setup": "三角形三顶点分别赋 RGB 基色",
+          "watch": "三个权重、片元颜色",
+          "accept": "锁定重心处，三通道都接近 1/3"
+        },
+        {
+          "id": "T1.1-02",
+          "title": "建立可切换调试输出",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "同一网格，切换 UV 和世界法线",
+          "watch": "属性、插值量、片元输出",
+          "accept": "保留数据流图和两张分图，各有对应的顶点输入与片元变量"
+        }
+      ],
+      "learn": "建立可切换调试输出"
+    },
+    "T1.2": {
+      "name": "UV 棋盘",
+      "track": "主线",
+      "requires": [
+        "T1.1"
+      ],
+      "math": "取整、余数、采样频率",
+      "graphics": "纹理映射",
+      "segments": [
+        {
+          "id": "T1.2-01",
+          "title": "查看 UV",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "单位 Quad 的 UV0",
+          "watch": "R、G",
+          "accept": "记录中心附近两通道接近 0.5 的采样点"
+        },
+        {
+          "id": "T1.2-02",
+          "title": "构造棋盘",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "UV 方形区域，4×4，采样相邻格中心",
+          "watch": "格子索引、颜色",
+          "accept": "水平和竖直邻格异色，对角同色"
+        },
+        {
+          "id": "T1.2-03",
+          "title": "观察欠采样",
+          "kind": "探索",
+          "experiment": "unity",
+          "setup": "固定视角，将格数从 4 调到 128",
+          "watch": "远处条纹",
+          "accept": "记录两次采样图和实际变化，不限定是否出现摩尔纹"
+        }
+      ],
+      "learn": "观察欠采样"
     },
     "T1.3": {
-      "math": "点乘作为投影的几何意义、cos 与角度的关系、饱和截断（saturate 的数学本质）",
-      "graphics": "Lambert 漫反射模型 · 直接光照（GAMES101「着色」）",
-      "learn": "能白板写出 Lambert 漫反射并解释 max(0, ·) 为什么不能省"
+      "name": "Lambert 漫反射",
+      "track": "主线",
+      "requires": [
+        "T1.2"
+      ],
+      "math": "有符号投影、正半轴",
+      "graphics": "漫反射",
+      "segments": [
+        {
+          "id": "T1.3-01",
+          "title": "对齐空间",
+          "kind": "数学",
+          "experiment": "lighting",
+          "setup": "主平行光固定，单位球只旋转模型 90°",
+          "watch": "世界 N、L、NdotL",
+          "accept": "相同世界朝向的样本灰度保持"
+        },
+        {
+          "id": "T1.3-02",
+          "title": "手写漫反射因子",
+          "kind": "数学",
+          "experiment": "lighting",
+          "setup": "单位 N，光与 N 成 0°、60°、180°，白光，无环境项",
+          "watch": "线性漫反射系数",
+          "accept": "三点依次为 1、0.5、0，允许等价实现"
+        }
+      ],
+      "learn": "手写漫反射因子"
     },
     "T1.4": {
-      "math": "半程向量 H = normalize(L+V)、指数函数 pow、镜面反射方向 R = 2(N·L)N − L",
-      "graphics": "Blinn-Phong 镜面反射模型 · 高光（GAMES101「着色模型」）",
-      "learn": "能说清 Blinn-Phong 相对 Phong 改了什么、为什么更快；高光指数控制什么"
+      "name": "Blinn-Phong 高光",
+      "track": "主线",
+      "requires": [
+        "T1.3"
+      ],
+      "math": "角平分线、幂函数",
+      "graphics": "镜面反射",
+      "segments": [
+        {
+          "id": "T1.4-01",
+          "title": "追踪半程方向",
+          "kind": "数学",
+          "experiment": "lighting",
+          "setup": "固定非反向单位 L、V，改变 V",
+          "watch": "H、H·L、H·V",
+          "accept": "两点积相等且 H 长度接近 1"
+        },
+        {
+          "id": "T1.4-02",
+          "title": "手写高光因子",
+          "kind": "数学",
+          "experiment": "lighting",
+          "setup": "N·H=0.8，指数 2 与 4",
+          "watch": "高光系数",
+          "accept": "分别接近 0.64 和 0.4096"
+        }
+      ],
+      "learn": "手写高光因子"
     },
     "T1.5": {
-      "math": "切空间的基与正交化、单位化、法线解码（0–1 编码回 −1–1）、坐标变换的复合",
-      "graphics": "法线贴图与切线空间（GAMES101「纹理映射」延伸）· 纹理采样",
-      "learn": "能解释 UnpackNormal 之后为什么必须做 TBN 变换"
+      "name": "法线贴图材质",
+      "track": "主线",
+      "requires": [
+        "T1.4"
+      ],
+      "math": "正交基、符号、解码",
+      "graphics": "切线空间到世界空间",
+      "segments": [
+        {
+          "id": "T1.5-01",
+          "title": "辨认符号",
+          "kind": "数学",
+          "experiment": "tbn",
+          "setup": "固定 N、T，切换镜像标志",
+          "watch": "B 与 N",
+          "accept": "B 反向，N 不变"
+        },
+        {
+          "id": "T1.5-02",
+          "title": "接入解码",
+          "kind": "数学",
+          "experiment": "tbn",
+          "setup": "使用解码后的切线方向 (0,0,1)",
+          "watch": "世界扰动法线",
+          "accept": "与未扰动 N 一致"
+        },
+        {
+          "id": "T1.5-03",
+          "title": "独立制作光照材质",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "新模型正交基，分别输入切线方向 +X 和 +Z",
+          "watch": "法线、漫反射、高光",
+          "accept": "分别得到 T、N，保留材质开关对照和核心行审查记录",
+          "independent": true
+        }
+      ],
+      "learn": "独立制作光照材质"
     },
     "T1.6": {
-      "math": "重心坐标、线性插值、三角形填充、扫描线",
-      "graphics": "光栅化（GAMES101「光栅化」核心）· 三角形的屏幕映射",
-      "learn": "能说出重心坐标三个权重之和为什么是 1，以及它怎么插值顶点属性"
+      "name": "CPU 三角形填充",
+      "track": "CPU",
+      "requires": [
+        "T1.1"
+      ],
+      "math": "有向面积、重心坐标",
+      "graphics": "C# 光栅化",
+      "segments": [
+        {
+          "id": "T1.6-01",
+          "title": "求重心权重",
+          "kind": "数学",
+          "experiment": "interpolate",
+          "setup": "等 w 三角形，拖点到一条边",
+          "watch": "三个权重",
+          "accept": "对顶点权重为 0，总和为 1"
+        },
+        {
+          "id": "T1.6-02",
+          "title": "填充 Texture2D",
+          "kind": "工程",
+          "experiment": "cpu",
+          "setup": "屏幕三角形 (0,0) (6,0) (0,6)，像素中心采样",
+          "watch": "覆盖掩码",
+          "accept": "(1.5,1.5) 被填充，(5.5,5.5) 未被填充"
+        }
+      ],
+      "learn": "填充 Texture2D"
     },
     "T1.7": {
-      "math": "深度比较、逐片元取舍、Early-Z 的优化原理",
-      "graphics": "可见性与深度缓冲（GAMES101「光栅化」· Z-Buffer）",
-      "learn": "能说出 Z-Test 与 Z-Write 的顺序，以及 Early-Z 为什么能省算力"
+      "name": "CPU 深度缓冲",
+      "track": "CPU",
+      "requires": [
+        "T1.6"
+      ],
+      "math": "线性深度和比较",
+      "graphics": "可见性",
+      "segments": [
+        {
+          "id": "T1.7-01",
+          "title": "实现深度写入",
+          "kind": "工程",
+          "experiment": "cpu",
+          "setup": "浮点深度初值 1，比较 Less，依次写 0.4 和 0.8",
+          "watch": "深度",
+          "accept": "保留 0.4"
+        },
+        {
+          "id": "T1.7-02",
+          "title": "独立验证遮挡",
+          "kind": "工程",
+          "experiment": "cpu",
+          "setup": "深度 0.2 红和 0.7 蓝三角形，交换绘制顺序",
+          "watch": "重叠区颜色",
+          "accept": "两次重叠处都为红",
+          "independent": true
+        }
+      ],
+      "learn": "独立验证遮挡"
     },
     "T2.1": {
-      "math": "立体角、辐射度量学量纲（辐射通量/辐照度/辐射亮度）、积分与求和",
-      "graphics": "渲染方程与辐射度量学（GAMES101「渲染方程」）· BRDF 的物理约束",
-      "learn": "D/G/F 三项各自解决什么问题；为什么不能只用一项"
+      "name": "从入射光到 BRDF",
+      "track": "主线",
+      "requires": [
+        "T1.5"
+      ],
+      "math": "投影面积、立体角、加权和、积分",
+      "graphics": "辐射度量学",
+      "segments": [
+        {
+          "id": "T2.1-01",
+          "title": "建立线性观测",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "白色漫反射面，正入射，单光强度翻倍",
+          "watch": "色调映射前亮度",
+          "accept": "非零亮度翻倍"
+        },
+        {
+          "id": "T2.1-02",
+          "title": "离散近似积分",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "常量辐亮度 1，余弦加权半球积分，固定均匀立体角网格 128×256",
+          "watch": "权重和、积分",
+          "accept": "积分与 π 差小于 0.01"
+        },
+        {
+          "id": "T2.1-03",
+          "title": "分离各项",
+          "kind": "探索",
+          "experiment": "unity",
+          "setup": "固定 N、L、V，切换 D、G、F 预览",
+          "watch": "输入与分项",
+          "accept": "保存三项观察位置和各自调用来源"
+        }
+      ],
+      "learn": "分离各项"
     },
     "T2.2": {
-      "math": "半角向量、概率分布与归一化、指数衰减",
-      "graphics": "微表面理论 · GGX/Trowbridge-Reitz 法线分布（PBR）",
-      "learn": "能解释 roughness 变小时反射为何更集中"
+      "name": "GGX 分布",
+      "track": "主线",
+      "requires": [
+        "T2.1"
+      ],
+      "math": "半角、分布与归一化",
+      "graphics": "微表面法线分布",
+      "segments": [
+        {
+          "id": "T2.2-01",
+          "title": "检查粗糙度参数",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "规定 α=r²，r 为 0.5 和 1",
+          "watch": "α",
+          "accept": "结果为 0.25 和 1"
+        },
+        {
+          "id": "T2.2-02",
+          "title": "手写 D",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "α=1，N·H 分别为 0.2 和 1",
+          "watch": "D",
+          "accept": "两点均为 1/π"
+        },
+        {
+          "id": "T2.2-03",
+          "title": "观察峰值",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "N·H=1，α 从 1 到 0.5",
+          "watch": "D",
+          "accept": "峰值变为 4 倍"
+        }
+      ],
+      "learn": "观察峰值"
     },
     "T2.3": {
-      "math": "几何衰减、菲涅尔效应的物理意义、S vs F 的互补关系、能量守恒",
-      "graphics": "Cook-Torrance BRDF（Microfacet 模型）· 金属与非金属的差别",
-      "learn": "能解释金属的漫反射为什么接近 0；能写出三项并说清各自的输入"
+      "name": "组装直接光",
+      "track": "主线",
+      "requires": [
+        "T2.2"
+      ],
+      "math": "菲涅尔、遮蔽、能量分配",
+      "graphics": "Cook-Torrance",
+      "segments": [
+        {
+          "id": "T2.3-01",
+          "title": "手写 Schlick F",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "F0=0.04，V·H 取 1、0",
+          "watch": "F",
+          "accept": "分别为 0.04、1"
+        },
+        {
+          "id": "T2.3-02",
+          "title": "手写 Smith G",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "法向入射与观察，α=0.5，使用未合并分母的 G",
+          "watch": "G",
+          "accept": "法向为 1，斜视时在 [0,1] 内"
+        },
+        {
+          "id": "T2.3-03",
+          "title": "接入材质",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "固定非黑基色，金属度 0 和 1，金属工作流",
+          "watch": "漫反射权重",
+          "accept": "全金属时为 0，非金属正常入射时大于 0"
+        },
+        {
+          "id": "T2.3-04",
+          "title": "组合 BRDF",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "N=L=V，α=1，F0=0.04，白色单位光",
+          "watch": "纯镜面 BRDF",
+          "accept": "结果接近 0.01/π，无非有限值"
+        }
+      ],
+      "learn": "组合 BRDF"
     },
     "T2.4": {
-      "math": "分项可视化作为调试手段（把复合函数按项拆开观察）",
-      "graphics": "BRDF 调试与可视化 · 工程实践",
-      "learn": "能自己设计一项调试可视化，并解释它验证了公式的哪一部分"
+      "name": "分项调试与材质球",
+      "track": "主线",
+      "requires": [
+        "T2.3"
+      ],
+      "math": "分项比较",
+      "graphics": "BRDF 验证",
+      "segments": [
+        {
+          "id": "T2.4-01",
+          "title": "接入变体",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "同一相机与材质，切换 D/G/F/NdotV",
+          "watch": "四个输出",
+          "accept": "保存四张标明参数的图，切回合成时原值不变"
+        },
+        {
+          "id": "T2.4-02",
+          "title": "独立核对材质球",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "新输入 N=L=V，α=0.5，F0=0.08",
+          "watch": "镜面 BRDF",
+          "accept": "手写合成，线性结果接近 0.08/π，保存材质球与读数",
+          "independent": true
+        }
+      ],
+      "learn": "独立核对材质球"
     },
     "T3.1": {
-      "math": "深度值的非线性分布、坐标变换到光源空间、偏移（bias）的作用、邻域采样平均",
-      "graphics": "阴影贴图（Shadow Map）· 阴影与可见性（GAMES202「实时阴影」）",
-      "learn": "shadow acne 的成因与 bias 的调整方向；PCF 在平滑什么"
+      "name": "手写阴影贴图",
+      "track": "主线",
+      "requires": [
+        "T2.4"
+      ],
+      "math": "投影、深度比较、邻域平均",
+      "graphics": "Shadow Map",
+      "segments": [
+        {
+          "id": "T3.1-01",
+          "title": "建立深度观测",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "正交光源，相机与光源分开，独立深度 RT",
+          "watch": "深度 Pass 和 RT",
+          "accept": "Frame Debugger 中有目标写入，移除遮挡物后对应深度改变"
+        },
+        {
+          "id": "T3.1-02",
+          "title": "统一深度约定",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "光源视线两点，统一到近 0 远 1",
+          "watch": "光空间 UV、深度",
+          "accept": "中心线两点 UV 均为 (0.5,0.5)，远点深度更大"
+        },
+        {
+          "id": "T3.1-03",
+          "title": "手写比较",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "存储深度 0.4，接收深度 0.3、0.6，偏移为零",
+          "watch": "可见性",
+          "accept": "前者可见，后者被遮挡"
+        },
+        {
+          "id": "T3.1-04",
+          "title": "测试偏移",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "存储 0.4，接收 0.401，从接收值减 0.002",
+          "watch": "比较前后",
+          "accept": "遮挡变为可见"
+        },
+        {
+          "id": "T3.1-05",
+          "title": "手写 PCF",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "3×3 等权采样，固定 6 个可见样本",
+          "watch": "平均可见性",
+          "accept": "输出接近 2/3，保存硬阴影与软阴影图"
+        }
+      ],
+      "learn": "手写 PCF"
     },
     "T3.2": {
-      "math": "视锥分割、投影矩阵、级联之间的过渡与混合插值",
-      "graphics": "级联阴影（CSM，GAMES202）· 阴影分辨率与质量权衡",
-      "learn": "能说清为什么远处的阴影需要单独一张深度图"
+      "name": "级联阴影",
+      "track": "主线",
+      "requires": [
+        "T3.1"
+      ],
+      "math": "视锥分割、线性插值",
+      "graphics": "CSM",
+      "segments": [
+        {
+          "id": "T3.2-01",
+          "title": "划分两级",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "视空间正距离分界 10，采样 9 和 11",
+          "watch": "级联索引",
+          "accept": "得到 0 和 1"
+        },
+        {
+          "id": "T3.2-02",
+          "title": "绑定两张深度图",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "同一场景，冻结光源",
+          "watch": "两级深度与矩阵",
+          "accept": "两级分别写入且分界两侧读取对应纹理"
+        },
+        {
+          "id": "T3.2-03",
+          "title": "混合级联",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "过渡区两端可见性 0、1，取中点",
+          "watch": "可见性",
+          "accept": "中点为 0.5"
+        }
+      ],
+      "learn": "混合级联"
     },
     "T3.3": {
-      "math": "半球采样、深度重建、法线朝向的可见性近似、加权平均",
-      "graphics": "屏幕空间环境光遮蔽（SSAO）· 实时环境光（GAMES202 实时 GI）",
-      "learn": "能说清 AO 近似的是渲染方程里的哪一项"
+      "name": "屏幕空间遮蔽",
+      "track": "主线",
+      "requires": [
+        "T3.1"
+      ],
+      "math": "逆投影、半球采样",
+      "graphics": "SSAO",
+      "segments": [
+        {
+          "id": "T3.3-01",
+          "title": "重建位置",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "已知可见世界点，投影后逆变换",
+          "watch": "重投影像素误差",
+          "accept": "偏差小于 1 像素"
+        },
+        {
+          "id": "T3.3-02",
+          "title": "生成半球方向",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "固定种子，16 个方向",
+          "watch": "方向与 N 的点积",
+          "accept": "全部非负"
+        },
+        {
+          "id": "T3.3-03",
+          "title": "接入遮蔽 Pass",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "等权 16 个有效样本，4 个被挡",
+          "watch": "未滤波遮蔽比例",
+          "accept": "为 0.25，保存平面与墙角对照"
+        }
+      ],
+      "learn": "接入遮蔽 Pass"
     },
     "T3.4": {
-      "math": "射线与平面求交、屏幕空间光线行进、时域累积与收敛（1/√N）",
-      "graphics": "屏幕空间反射（SSR）· 时域降噪（GAMES202 降噪）",
-      "learn": "能说清 SSR 为什么会有缺失和噪点，降噪在补偿什么"
+      "name": "屏幕空间反射",
+      "track": "主线",
+      "requires": [
+        "T3.3",
+        "T3.2"
+      ],
+      "math": "反射、步进、滤波",
+      "graphics": "SSR",
+      "segments": [
+        {
+          "id": "T3.4-01",
+          "title": "生成反射射线",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "视线垂直镜面",
+          "watch": "出射方向",
+          "accept": "与入射方向相反"
+        },
+        {
+          "id": "T3.4-02",
+          "title": "检查命中",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "固定屏幕深度平面，射线分别穿过平面与离屏",
+          "watch": "命中标志",
+          "accept": "一次命中、一次缺失"
+        },
+        {
+          "id": "T3.4-03",
+          "title": "验证滤波",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "常量输入 0.4，归一化滤波",
+          "watch": "滤波前后",
+          "accept": "常量保持"
+        },
+        {
+          "id": "T3.4-04",
+          "title": "独立组装场景",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "新相机位，移动遮挡物并关闭 SSR",
+          "watch": "深度、可见性、反射",
+          "accept": "对应阴影移动，关闭反射后深度不变，保存分层截图",
+          "independent": true
+        }
+      ],
+      "learn": "独立组装场景"
     },
     "T4.1": {
-      "math": "沿法线方向的偏移、背面剔除的原理、深度/法线判断",
-      "graphics": "Renderer Feature · 多 Pass 渲染与描边（非真实感渲染）",
-      "learn": "能说清一个 Renderer Feature 在管线里插入的位置和时机"
+      "name": "可调度的描边",
+      "track": "主线",
+      "requires": [
+        "T3.4"
+      ],
+      "math": "偏移、剔除、深度差",
+      "graphics": "Renderer Feature 与 Render Graph",
+      "segments": [
+        {
+          "id": "T4.1-01",
+          "title": "识别 Pass 顺序",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "固定相机，开启再关闭自定义 Feature",
+          "watch": "帧调试器事件",
+          "accept": "启用时每帧出现一次指定 Pass，关闭时为零"
+        },
+        {
+          "id": "T4.1-02",
+          "title": "声明资源依赖",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "输入颜色 RT，输出独立纹理",
+          "watch": "读写边",
+          "accept": "调试器能定位生产者与消费者，常量输入输出相同"
+        },
+        {
+          "id": "T4.1-03",
+          "title": "法线外扩",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "轮廓宽度 0 和正值",
+          "watch": "轮廓覆盖",
+          "accept": "正值产生至少一个新轮廓像素，0 时消失"
+        },
+        {
+          "id": "T4.1-04",
+          "title": "深度边缘",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "线性深度差 0、0.2，阈值 0.1",
+          "watch": "边缘掩码",
+          "accept": "结果分别为 0、1"
+        }
+      ],
+      "learn": "深度边缘"
     },
     "T4.2": {
-      "math": "多渲染目标（MRT）、G-Buffer 的通道打包、带宽与显存权衡",
-      "graphics": "延迟渲染（Deferred Shading）· 前向 vs 延迟（RTR4 Pipeline 章节）",
-      "learn": "能说清移动端为什么偏好 Forward+ 而不是 Deferred"
+      "name": "延迟渲染",
+      "track": "主线",
+      "requires": [
+        "T4.1"
+      ],
+      "math": "编码、解码、带宽",
+      "graphics": "G-Buffer",
+      "segments": [
+        {
+          "id": "T4.2-01",
+          "title": "写多目标",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "同场景写颜色、法线、材质三张 RT",
+          "watch": "附件",
+          "accept": "三张附件均有对应输出"
+        },
+        {
+          "id": "T4.2-02",
+          "title": "还原法线",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "轴向单位法线，RGBA8 线性目标",
+          "watch": "解码向量",
+          "accept": "最大分量误差小于 0.01"
+        },
+        {
+          "id": "T4.2-03",
+          "title": "接回光照",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "同一白色平面和主光，无阴影",
+          "watch": "前向和延迟漫反射",
+          "accept": "同一内部像素每通道差小于 0.01"
+        },
+        {
+          "id": "T4.2-04",
+          "title": "估算带宽",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "1920×1080，3 张 RGBA8，单次写，无 MSAA",
+          "watch": "理论字节数",
+          "accept": "为 24883200 字节"
+        }
+      ],
+      "learn": "估算带宽"
     },
     "T4.3": {
-      "math": "亮度阈值、高斯模糊的卷积、色调映射曲线（ACES / AgX）",
-      "graphics": "后处理链 · HDR 与色调映射 · 性能剖析",
-      "learn": "能指着性能表说出瓶颈在哪，以及为什么没有数据就不能优化"
+      "name": "后处理和性能基线",
+      "track": "主线",
+      "requires": [
+        "T4.2"
+      ],
+      "math": "卷积、颜色映射、帧耗时",
+      "graphics": "后处理",
+      "segments": [
+        {
+          "id": "T4.3-01",
+          "title": "分离亮部",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "阈值 1，硬阈值，线性输入 0.5 和 2",
+          "watch": "亮部掩码",
+          "accept": "分别排除与保留"
+        },
+        {
+          "id": "T4.3-02",
+          "title": "实现 Bloom",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "单个 HDR 亮点，关闭再启用模糊",
+          "watch": "邻域亮度",
+          "accept": "邻居获得正贡献"
+        },
+        {
+          "id": "T4.3-03",
+          "title": "接入色调映射",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "灰阶 0、0.5、2、8，固定曝光，ACES 近似",
+          "watch": "映射后颜色",
+          "accept": "有限、非递减、在 [0,1] 内"
+        },
+        {
+          "id": "T4.3-04",
+          "title": "检查调色",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "中性参数与饱和度 0",
+          "watch": "RGB",
+          "accept": "后者三通道相同"
+        },
+        {
+          "id": "T4.3-05",
+          "title": "独立记录性能基线",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "新场景，固定分辨率，预热后各采 60 帧",
+          "watch": "开关各 Pass 的 CPU/GPU 中位数",
+          "accept": "保存 perf-baseline.md 和管线开关图，缺失计时标环境待验",
+          "independent": true
+        }
+      ],
+      "learn": "独立记录性能基线"
     },
     "T5.1": {
-      "math": "参数化射线方程 P(t) = O + t·D、射线与球求交（二次方程）、最近命中",
-      "graphics": "光线追踪基础（GAMES101「光线追踪」）· Whitted 风格光线投射",
-      "learn": "能自己推出射线与球的求交公式，并解释 t 的含义"
+      "name": "CPU 光线求交",
+      "track": "光追",
+      "requires": [
+        "T0.5"
+      ],
+      "math": "参数方程、二次方程",
+      "graphics": "射线投射",
+      "segments": [
+        {
+          "id": "T5.1-01",
+          "title": "观察相机射线",
+          "kind": "工程",
+          "experiment": "cpu",
+          "setup": "奇数分辨率，中心像素",
+          "watch": "射线与相机前向",
+          "accept": "夹角接近 0°"
+        },
+        {
+          "id": "T5.1-02",
+          "title": "手写求交",
+          "kind": "工程",
+          "experiment": "cpu",
+          "setup": "单位球在原点，起点 (0,0,−3) 朝 +Z",
+          "watch": "最近正根",
+          "accept": "t 为 2"
+        },
+        {
+          "id": "T5.1-03",
+          "title": "处理未命中",
+          "kind": "工程",
+          "experiment": "cpu",
+          "setup": "同起点改为 +X",
+          "watch": "命中标志和背景",
+          "accept": "未命中，保存球体图"
+        }
+      ],
+      "learn": "处理未命中"
     },
     "T5.2": {
-      "math": "递归反弹、镜面反射与漫反射的采样分布、递归深度与指数爆炸",
-      "graphics": "递归光线追踪 · 材质与反射",
-      "learn": "能说清递归深度对画面和性能的双重影响"
+      "name": "反弹与材质",
+      "track": "光追",
+      "requires": [
+        "T5.1"
+      ],
+      "math": "反射、概率、吞吐量",
+      "graphics": "递归路径",
+      "segments": [
+        {
+          "id": "T5.2-01",
+          "title": "验证镜面",
+          "kind": "工程",
+          "experiment": "cpu",
+          "setup": "单位入射，法线朝上",
+          "watch": "反射向量",
+          "accept": "切向分量相同，法向分量反号"
+        },
+        {
+          "id": "T5.2-02",
+          "title": "验证漫反射采样",
+          "kind": "工程",
+          "experiment": "cpu",
+          "setup": "固定随机种子生成 128 个方向",
+          "watch": "N·方向",
+          "accept": "全部非负"
+        },
+        {
+          "id": "T5.2-03",
+          "title": "限制反弹",
+          "kind": "工程",
+          "experiment": "cpu",
+          "setup": "双镜面，反弹上限 2",
+          "watch": "每条路径反弹数",
+          "accept": "最大不超过 2，存一条路径"
+        }
+      ],
+      "learn": "限制反弹"
     },
     "T5.3": {
-      "math": "蒙特卡洛积分、随机采样、渐进式累积、方差与收敛速度 1/√N",
-      "graphics": "路径追踪（GAMES101「路径追踪」）· GPU 并行与 Compute Shader",
-      "learn": "能解释为什么噪点随采样数增加按 1/√N 收敛"
+      "name": "GPU 渐进路径追踪",
+      "track": "光追",
+      "requires": [
+        "T5.2"
+      ],
+      "math": "期望、方差、概率密度",
+      "graphics": "Compute Shader",
+      "segments": [
+        {
+          "id": "T5.3-01",
+          "title": "核对采样权重",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "离散两项 1 和 3，各以 0.5 采样",
+          "watch": "除以概率后的期望",
+          "accept": "结果为 4"
+        },
+        {
+          "id": "T5.3-02",
+          "title": "验证线程覆盖",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "13×17 输出，8×8 线程组",
+          "watch": "有效写入数",
+          "accept": "221 个像素各写一次"
+        },
+        {
+          "id": "T5.3-03",
+          "title": "对照 CPU 命中",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "重用 T5.1 的两条射线",
+          "watch": "GPU t 与命中标志",
+          "accept": "与 CPU 一致"
+        },
+        {
+          "id": "T5.3-04",
+          "title": "渐进累积",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "连续样本 1、3，再移动相机",
+          "watch": "均值与样本数",
+          "accept": "均值为 2，移动后新帧计数为 1"
+        }
+      ],
+      "learn": "渐进累积"
     },
     "T5.4": {
-      "math": "加权平均、时域累积、滤波核、方差与偏差的权衡",
-      "graphics": "降噪（Denoising，GAMES202 实时降噪）· SVGF 思路",
-      "learn": "能说清降噪为什么可能引入偏差"
+      "name": "降噪",
+      "track": "光追",
+      "requires": [
+        "T5.3"
+      ],
+      "math": "方差、滤波与偏差",
+      "graphics": "时域与空间滤波",
+      "segments": [
+        {
+          "id": "T5.4-01",
+          "title": "测量噪声",
+          "kind": "探索",
+          "experiment": "unity",
+          "setup": "同场景 1、16、64 spp，各取 8 个固定种子",
+          "watch": "固定区域方差",
+          "accept": "保存三组数据及趋势，不要求每次严格单调"
+        },
+        {
+          "id": "T5.4-02",
+          "title": "限制历史",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "相机切换，历史颜色非零，新帧全黑",
+          "watch": "历史权重",
+          "accept": "重置后输出为黑"
+        },
+        {
+          "id": "T5.4-03",
+          "title": "邻域滤波",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "常量图和单点噪声图",
+          "watch": "均值与峰值",
+          "accept": "常量不变，孤立峰值降低"
+        }
+      ],
+      "learn": "邻域滤波"
     },
     "T5.5": {
-      "math": "两种方法结果的数值对照与差异归因",
-      "graphics": "光栅化与光线追踪的结果对账",
-      "learn": "能指出同一场景下两条路径的差异各来自哪个物理项"
+      "name": "两条渲染路径对照",
+      "track": "光追",
+      "requires": [
+        "T5.4",
+        "T1.5"
+      ],
+      "math": "差分、统计误差",
+      "graphics": "路径追踪与光栅化",
+      "segments": [
+        {
+          "id": "T5.5-01",
+          "title": "对齐相机",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "同一物体，禁用随机扰动和后处理",
+          "watch": "中心射线与可见面",
+          "accept": "两条路径命中同一物体"
+        },
+        {
+          "id": "T5.5-02",
+          "title": "独立对比辐射结果",
+          "kind": "工程",
+          "experiment": "unity",
+          "setup": "新视角，固定线性自发光面 0.4，关闭其他贡献",
+          "watch": "内部像素差值",
+          "accept": "两条路径差小于 0.01，保存合成图及采样数",
+          "independent": true
+        }
+      ],
+      "learn": "独立对比辐射结果"
     }
   }
 }

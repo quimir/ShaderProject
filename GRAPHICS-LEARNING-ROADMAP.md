@@ -1,3 +1,9 @@
+# 计算机图形学学习路线 · 历史草案
+
+> 当前以 [阶段 0–5 路线](LEARNING/ROADMAP.md) 和 [进度](LEARNING/PROGRESS.md) 为准。以下是旧版资料归档，旧任务、环境与工时不参与教学或判分。
+
+<details><summary>展开历史草案</summary>
+
 # 计算机图形学学习路线 · 结合 ShaderProject 的实战版
 
 > 目标：从「会写 shader」走到「懂渲染器」。每个阶段都以**能在本项目里跑起来、能截图验证**的产物收尾，
@@ -311,3 +317,5 @@ pwsh -NoProfile -File .unity-mcp/unity-mcp.ps1 camera -action screenshot
 | `.unity-mcp/UNITY-MCP.md` | MCP 通道说明、协议坑、自检命令 |
 | `.unity-mcp/unity-mcp.ps1` | 脚本桥，可直接驱动作业流程 |
 | `.unity-mcp/burst-cache-fix.ps1` | 性能相关环境问题的诊断脚本（见 UNITY-MCP.md 第 8 节） |
+
+</details>

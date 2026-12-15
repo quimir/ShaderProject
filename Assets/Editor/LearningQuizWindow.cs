@@ -55,7 +55,7 @@ namespace ShaderLearning
         public string[] options;
         public int answerIndex = -1;
         public string answerText;
-        public string[] mustContain;
+        public int version;
         public string sourceFile;
         public string sourcePattern;
     }
@@ -72,7 +72,7 @@ namespace ShaderLearning
 
     public class LearningQuizWindow : EditorWindow
     {
-        const string PrefRoot = "ShaderLearningQuiz/";
+        const string PrefRoot = "ShaderLearningQuiz/"; // 仅读取旧输入，不沿用旧判分
 
         // ─────────────────────────────── 路径 ───────────────────────────────
 
@@ -95,7 +95,7 @@ namespace ShaderLearning
 
         class QState
         {
-            public float[] nums = new float[3];
+            public string[] fields = { "", "", "" };
             public int choice = -1;
             public string text = "";
             public int verdict;      // 0 未做, 1 对, 2 错
@@ -136,13 +136,73 @@ namespace ShaderLearning
             }
 
             if (problems.Count == 0)
-                Debug.Log("[练习题自检] 通过：共 " + b.questions.Length + " 题（数值 " + numeric + " · 选择 " + choice + " · 源码 " + source + "），所有答案均可独立重算/可溯源。");
+                Debug.Log("[练习题自检] 通过：共 " + b.questions.Length + " 题（数值 " + numeric + " · 选择 " + choice + " · 源码 " + source + " · 工程 " + (b.questions.Length-numeric-choice-source) + "），结构与数值检查通过。");
             else
             {
                 var sb = new StringBuilder("[练习题自检] 失败 " + problems.Count + " 项：\n");
                 foreach (var p in problems) sb.AppendLine(" - " + p);
                 Debug.LogError(sb.ToString());
             }
+        }
+
+        [MenuItem("Tools/Shader Learning/判分回归测试")]
+        static void RunRegression() => Regression();
+        public static string Regression()
+        {
+            var bank=LoadBank(out string error);
+            if(error!=null)throw new Exception(error);
+            var problems=ValidateBankData(bank);
+            if(problems.Count!=0)throw new Exception(string.Join("\n",problems));
+            void Check(bool ok,string reason){ if(!ok)throw new Exception(reason); }
+            const string line="float sgn = input.tangentWS.w; // sign";
+            Check(AnswerHitsLine(" input . tangentWS . w ",line),"空白");
+            foreach(string invalid in new[]{"sgn","input.tangentWS.x","tangentWS","input.tangentWS","input.tangentWS.W","w"})
+                Check(!AnswerHitsLine(invalid,line),"源码误判 "+invalid);
+            var zero=new[]{0f};
+            Check(Close(zero,new[]{.001f},.001f),"容差边界");
+            foreach(float n in new[]{.00101f,float.NaN,float.PositiveInfinity})
+                Check(!Close(zero,new[]{n},.001f),"非有限值或越界");
+            Check(Compute(new QuizRecompute{op="normalize",a=new float[3]})==null,"零向量");
+            var q=Array.Find(bank.questions,x=>x.id=="T0.3-E01");
+            foreach(var t in new[]{Vector3.right,Vector3.left,Vector3.up,new Vector3(.6f,.8f,0)})
+                Check(Accepts(q,ToArr(t),out _),"等价方向");
+            foreach(var t in new[]{Vector3.zero,Vector3.forward,Vector3.right*2})
+                Check(!Accepts(q,ToArr(t),out _),"错误切线");
+            var cases=Array.Find(bank.questions,x=>x.id=="T1.3-E01");
+            Check(Accepts(cases,Array.ConvertAll(cases.recompute.a,x=>Mathf.Clamp01(x)),out _),"等价钳制");
+            Check(!Accepts(cases,Array.ConvertAll(cases.recompute.a,x=>Mathf.Abs(x)),out _),"错误背光");
+            var test=new Entry{rule=JsonUtility.ToJson(q),id=q.id,version=q.version,fields=new[]{"0","1","0"}};
+            var reloaded=JsonUtility.FromJson<Entry>(JsonUtility.ToJson(test));
+            Check(reloaded.rule==test.rule && reloaded.fields[1]=="1","跨会话记录");
+            // 用独立临时文件模拟另一会话读回，旧题条件改变时拒绝复用。
+            var window=CreateInstance<LearningQuizWindow>();
+            string scratch=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
+            try
+            {
+                window.storage=scratch;
+                Check(window.ReadHistory(),"临时文件初始化");
+                window.SaveState(q,new QState{fields=test.fields,verdict=1});
+                window.SaveState(cases,new QState{fields=new[]{"1","0.5","0"},verdict=1});
+                Check(window.ReadHistory(),"跨会话重新读取");
+                var restored=new QState();
+                window.LoadState(q,restored);
+                Check(restored.verdict==1 && restored.fields[1]=="1","实际文件读回");
+                var changed=JsonUtility.FromJson<QuizQuestion>(test.rule);
+                changed.prompt+=" changed";
+                var replay=new QState();
+                window.LoadState(changed,replay);
+                Check(replay.verdict==0 && window.cardProblems.Count>0,"同版改题保护");
+            }
+            finally
+            {
+                DestroyImmediate(window);
+                if(File.Exists(scratch))File.Delete(scratch);
+                if(File.Exists(scratch+".tmp"))File.Delete(scratch+".tmp");
+            }
+            ShaderLearningDebugger.TestComparison();
+            string result="通过 · "+bank.questions.Length+" 题自检、源码、容差、退化、多解、读档与首次偏差";
+            Debug.Log(result);
+            return result;
         }
 
         // ─────────────────────────────── 加载 ───────────────────────────────
@@ -162,13 +222,16 @@ namespace ShaderLearning
 
             if (bank == null) return;
 
+            storage=ResultsPath;
+            if (!ReadHistory()) return;
+            cardProblems.AddRange(ValidateBankData(bank));
             foreach (var q in bank.questions)
             {
+                if (q == null || string.IsNullOrWhiteSpace(q.id) || (q.kind=="choice" && q.options==null)) { loadError = "题卡缺少 ID，暂停判定。"; return; }
                 var s = new QState { choice = -1 };
                 LoadState(q, s);
                 state[q.id] = s;
             }
-            cardProblems.AddRange(ValidateBankData(bank));
         }
 
         static QuizBank LoadBank(out string error)
@@ -199,13 +262,25 @@ namespace ShaderLearning
             var problems = new List<string>();
             if (b == null || b.questions == null) return problems;
 
+            var ids = new HashSet<string>();
             foreach (var q in b.questions)
             {
-                if (q.kind == "numeric")
+                if (q == null || string.IsNullOrWhiteSpace(q.id) || !ids.Add(q.id) || q.version <= 0)
+                { problems.Add("题卡缺失、ID 重复或没有版本"); continue; }
+                if (Measured(q))
                 {
-                    if (q.recompute == null) { problems.Add(q.id + "：数值题缺少 recompute，无法自检"); continue; }
+                    if (q.recompute == null || !Finite(q.tolerance) || q.tolerance<=0 ||
+                        (q.format!="scalar" && q.format!="vec3"))
+                    { problems.Add(q.id+" 计算条件或容差无效"); continue; }
+                    if (q.recompute.op=="unit_tangent")
+                    {
+                        if(q.kind!="engineering" || q.format!="vec3" || !Vector(q.recompute.a) ||
+                           ToVec(q.recompute.a).sqrMagnitude<=1e-10f) problems.Add(q.id+" 法线无效");
+                        continue;
+                    }
                     var got = Compute(q.recompute);
-                    if (got == null) { problems.Add(q.id + "：recompute.op 不认识（" + q.recompute.op + "）"); continue; }
+                    if (got == null || got.Length!=(q.format=="scalar"?1:3))
+                    { problems.Add(q.id+" 计算无定义、数据形状或算子无效"); continue; }
                     if (!Close(got, q.answer, q.tolerance))
                         problems.Add(q.id + "：重算得 " + Fmt(got) + "，但 answer 写的是 " + Fmt(q.answer));
                 }
@@ -233,45 +308,79 @@ namespace ShaderLearning
 
         // ─────────────────────────────── 判分核心（静态，可被外部调用） ───────────────────────────────
 
+        static Vector3 ToVec(float[] a) => new Vector3(a[0],a[1],a[2]);
+        static float[] ToArr(Vector3 v) => new[]{v.x,v.y,v.z};
+        static string Fmt(float[] a) => a==null?"空":string.Join(", ", Array.ConvertAll(a,x=>x.ToString("G6",CultureInfo.InvariantCulture)));
+
+        static bool Measured(QuizQuestion q) => q.kind=="numeric" || q.kind=="engineering";
+        static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
+        static bool Vector(float[] values) => values!=null && values.Length==3 && Array.TrueForAll(values,Finite);
+
         public static float[] Compute(QuizRecompute r)
         {
-            if (r == null) return null;
-            var a = ToVec(r.a);
-            var b = ToVec(r.b);
+            if (r==null || !Vector(r.a)) return null;
+            Vector3 a=ToVec(r.a);
+            if (r.op=="normalize") return a.sqrMagnitude>1e-10f ? ToArr(a.normalized) : null;
+            if (r.op=="lambert3") return Array.ConvertAll(r.a,x=>Mathf.Max(0,x));
+            if (!Vector(r.b)) return null;
+            Vector3 b=ToVec(r.b), c=Vector3.Cross(a,b);
             switch (r.op)
             {
-                case "cross":           return ToArr(Vector3.Cross(a, b));
-                case "dot":             return new[] { Vector3.Dot(a, b) };
-                case "length_cross":    return new[] { Vector3.Cross(a, b).magnitude };
-                case "normalize_cross": return ToArr(Vector3.Cross(a, b).normalized);
-                case "normalize":       return ToArr(a.normalized);
-                default:                return null;
+                case "cross": return ToArr(c);
+                case "dot": return new[]{Vector3.Dot(a,b)};
+                case "length_cross": return new[]{c.magnitude};
+                case "normalize_cross": return c.sqrMagnitude>1e-10f ? ToArr(c.normalized) : null;
+                case "rotate_z": return ToArr(Quaternion.AngleAxis(b.x,Vector3.forward)*a);
+                default: return null;
             }
         }
 
         public static bool Close(float[] a, float[] b, float tol)
         {
-            if (a == null || b == null || a.Length != b.Length) return false;
-            if (tol <= 0f) tol = 0.001f;
-            for (int i = 0; i < a.Length; i++)
-                if (Mathf.Abs(a[i] - b[i]) > tol) return false;
+            if (a==null || b==null || a.Length==0 || a.Length!=b.Length || !Finite(tol) || tol<0) return false;
+            for(int i=0;i<a.Length;i++)
+                if(!Finite(a[i]) || !Finite(b[i]) || Mathf.Abs(a[i]-b[i])>tol) return false;
             return true;
         }
 
-        /// <summary>规整成小写去空格，让「tangentWS 的 w」这类中文夹写也能匹配上。</summary>
-        static string Norm(string s)
+        public static bool Accepts(QuizQuestion q, float[] actual, out string detail)
         {
-            if (string.IsNullOrEmpty(s)) return "";
-            var sb = new StringBuilder(s.Length);
-            foreach (char c in s.ToLowerInvariant())
-                if (!char.IsWhiteSpace(c)) sb.Append(c);
-            return sb.ToString();
+            detail="";
+            if(q.recompute.op=="unit_tangent")
+            {
+                if(!Vector(actual)||!Vector(q.recompute.a)) return false;
+                Vector3 t=ToVec(actual), n=ToVec(q.recompute.a).normalized;
+                float dot=Vector3.Dot(t,n);
+                detail=$"|T| = {t.magnitude:G6}，N·T = {dot:G6}。先检查长度，再检查垂直关系。";
+                return n!=Vector3.zero && Close(new[]{t.magnitude,dot},new[]{1f,0f},q.tolerance);
+            }
+            if(Close(actual,q.answer,q.tolerance))return true;
+            for(int i=0;i<actual.Length;i++)
+                if(!Finite(actual[i]) || Mathf.Abs(actual[i]-q.answer[i])>q.tolerance)
+                { detail=$"前 {i} 项在容差内。第 {i+1} 项首次偏离，实际 {actual[i]:G6}，参考 {q.answer[i]:G6}。";break; }
+            return false;
         }
 
+        // 本题要求抄录成员链。仅忽略点号两侧的空白，拒绝短子串、注释和拼接表达式。
         public static bool AnswerHitsLine(string answer, string line)
         {
-            if (string.IsNullOrEmpty(answer) || string.IsNullOrEmpty(line)) return false;
-            return Norm(line).Contains(Norm(answer));
+            if(string.IsNullOrWhiteSpace(answer)||string.IsNullOrEmpty(line))return false;
+            int start=line.IndexOf('='), end=line.IndexOf(';');
+            if(start<0 || end<=start)return false;
+            string rhs=line.Substring(start+1,end-start-1);
+            return Member(answer)==Member(rhs) && Member(rhs)!=null;
+        }
+
+        static string Member(string input)
+        {
+            var path=input.Trim().Split('.');
+            if(path.Length<2)return null;
+            for(int i=0;i<path.Length;i++)
+            {
+                path[i]=path[i].Trim();
+                if(!System.Text.RegularExpressions.Regex.IsMatch(path[i],@"^[a-zA-Z_][a-zA-Z_0-9]*$"))return null;
+            }
+            return string.Join(".",path);
         }
 
         /// <summary>source 题：在工程文件里找那一行。返回 null 表示成功，否则返回错误说明。</summary>
@@ -297,8 +406,13 @@ namespace ShaderLearning
 
         void OnGUI()
         {
+            if (loadError != null)
+            {
+                EditorGUILayout.HelpBox(loadError, MessageType.Error);
+                if (GUILayout.Button("重新读取")) Reload();
+                return;
+            }
             DrawHeader();
-            if (loadError != null) { EditorGUILayout.HelpBox(loadError, MessageType.Error); return; }
             if (bank == null) return;
 
             scroll = EditorGUILayout.BeginScrollView(scroll);
@@ -323,7 +437,7 @@ namespace ShaderLearning
         {
             EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
             if (GUILayout.Button("重新读题库", EditorStyles.toolbarButton, GUILayout.Width(90))) Reload();
-            if (GUILayout.Button("保存进度", EditorStyles.toolbarButton, GUILayout.Width(80))) SaveResults();
+            if (GUILayout.Button("保存草稿", EditorStyles.toolbarButton, GUILayout.Width(80))) SaveDraft();
             if (GUILayout.Button("清空作答", EditorStyles.toolbarButton, GUILayout.Width(80))) ClearAll();
             GUILayout.FlexibleSpace();
             if (bank != null)
@@ -342,7 +456,7 @@ namespace ShaderLearning
             {
                 if (cardProblems.Count == 0)
                 {
-                    EditorGUILayout.HelpBox("题卡自检通过：所有数值题的答案都能被独立重算出来，源码题的答案能在工程文件里找到。答错就是答错。", MessageType.Info);
+                    EditorGUILayout.HelpBox("可选练习 · 数值已重算，源码已定位，选择题只检查选项结构。日常进度按学习段记录。", MessageType.Info);
                 }
                 else
                 {
@@ -368,19 +482,21 @@ namespace ShaderLearning
             EditorGUILayout.EndHorizontal();
 
             EditorGUILayout.LabelField(q.prompt, EditorStyles.wordWrappedLabel);
+            GUILayout.Label("v"+q.version+(Measured(q)?" · 逐分量绝对误差 ≤ "+q.tolerance:""),EditorStyles.miniLabel);
+            EditorGUI.BeginChangeCheck();
 
-            if (q.kind == "numeric")
+            if (Measured(q))
             {
                 EditorGUILayout.BeginHorizontal();
                 if (q.format == "scalar")
                 {
-                    s.nums[0] = EditorGUILayout.FloatField(s.nums[0], GUILayout.Width(140));
+                    s.fields[0] = EditorGUILayout.TextField(s.fields[0], GUILayout.Width(140));
                     EditorGUILayout.LabelField("（填一个数）", EditorStyles.miniLabel);
                 }
                 else
                 {
                     for (int i = 0; i < 3; i++)
-                        s.nums[i] = EditorGUILayout.FloatField(s.nums[i], GUILayout.Width(70));
+                        s.fields[i] = EditorGUILayout.TextField(s.fields[i], GUILayout.Width(70));
                     EditorGUILayout.LabelField("（依次填 x, y, z）", EditorStyles.miniLabel);
                 }
                 EditorGUILayout.EndHorizontal();
@@ -399,6 +515,8 @@ namespace ShaderLearning
             }
 
             EditorGUILayout.BeginHorizontal();
+            if (EditorGUI.EndChangeCheck()) { s.verdict=0; s.feedback=""; }
+            using (new EditorGUI.DisabledScope(cardProblems.Count!=0))
             if (GUILayout.Button("提交", GUILayout.Width(60))) Submit(q, s);
             if (GUILayout.Button(s.showHint ? "收起提示" : "看提示", EditorStyles.miniButton, GUILayout.Width(70))) s.showHint = !s.showHint;
             if (GUILayout.Button(s.showSolution ? "收起推导" : "看推导", EditorStyles.miniButton, GUILayout.Width(70))) s.showSolution = !s.showSolution;
@@ -410,14 +528,14 @@ namespace ShaderLearning
             if (s.showHint && !string.IsNullOrEmpty(q.hint))
                 EditorGUILayout.HelpBox("提示：" + q.hint, MessageType.None);
 
-            if (s.verdict == 2 && !string.IsNullOrEmpty(s.feedback))
-                EditorGUILayout.HelpBox(s.feedback, MessageType.Warning);
+            if (!string.IsNullOrEmpty(s.feedback))
+                EditorGUILayout.HelpBox(s.feedback, s.verdict==2?MessageType.Warning:MessageType.Info);
 
             if (s.showSolution)
             {
                 var sb = new StringBuilder();
                 sb.AppendLine("参考答案：" + RefText(q));
-                if (!string.IsNullOrEmpty(q.why)) sb.AppendLine("为什么唯一：" + q.why);
+                if (!string.IsNullOrEmpty(q.why)) sb.AppendLine("核对依据　" + q.why);
                 if (!string.IsNullOrEmpty(q.solution)) sb.AppendLine(q.solution);
                 if (!string.IsNullOrEmpty(q.material)) sb.AppendLine("出处：" + q.material);
                 EditorGUILayout.HelpBox(sb.ToString(), MessageType.None);
@@ -436,7 +554,7 @@ namespace ShaderLearning
 
         static string RefText(QuizQuestion q)
         {
-            if (q.kind == "numeric") return Fmt(q.answer);
+            if (Measured(q)) return q.recompute.op=="unit_tangent" ? "长度为 1，点积为 0" : Fmt(q.answer);
             if (q.kind == "choice")
             {
                 if (q.options == null || q.answerIndex < 0 || q.answerIndex >= q.options.Length) return "?";
@@ -451,29 +569,32 @@ namespace ShaderLearning
         {
             s.feedback = "";
 
-            if (q.kind == "numeric")
+            if (Measured(q))
             {
                 int n = (q.format == "scalar") ? 1 : 3;
                 var mine = new float[n];
-                Array.Copy(s.nums, mine, n);
-                if (Close(mine, q.answer, q.tolerance))
+                for(int i=0;i<n;i++)
+                    if(!float.TryParse(s.fields[i],NumberStyles.Float,CultureInfo.InvariantCulture,out mine[i]) || !Finite(mine[i]))
+                    {s.verdict=0;s.feedback="请填入有限数，使用小数点。未提交。";return;}
+                if (Accepts(q,mine,out string detail))
                 {
                     s.verdict = 1;
+                    s.feedback = detail;
                 }
                 else
                 {
                     s.verdict = 2;
-                    s.feedback = "你填的是 " + Fmt(mine) + "。";
+                    s.feedback = detail;
                     if (q.traps != null)
                         foreach (var t in q.traps)
                             if (t != null && Close(mine, t.value, Mathf.Max(q.tolerance, 0.01f)))
                             { s.feedback += "\n这个错法很常见：" + t.why; break; }
-                    if (!string.IsNullOrEmpty(q.hint)) s.feedback += "\n\n提示：" + q.hint;
+                    if (!string.IsNullOrEmpty(q.hint)) s.feedback += "\n\n下一步　" + q.hint;
                 }
             }
             else if (q.kind == "choice")
             {
-                if (s.choice < 0) { s.verdict = 0; s.feedback = "先选一个再提交。"; return; }
+                if (s.choice < 0 || s.choice >= q.options.Length) { s.verdict = 0; s.feedback = "先选一个再提交。"; return; }
                 if (s.choice == q.answerIndex)
                 {
                     s.verdict = 1;
@@ -481,7 +602,7 @@ namespace ShaderLearning
                 else
                 {
                     s.verdict = 2;
-                    s.feedback = "你选的是 " + Letter(s.choice) + "。";
+                    s.feedback = "你选的是 " + Letter(s.choice) + "。先保持其他条件不变。下一步　" + q.hint;
                     if (q.traps != null)
                         foreach (var t in q.traps)
                             if (t != null && t.choice == s.choice)
@@ -499,23 +620,18 @@ namespace ShaderLearning
                 }
                 else
                 {
-                    string normMine = Norm(s.text);
-                    bool ok = normMine.Length > 0;
-                    if (ok && q.mustContain != null)
-                        foreach (var token in q.mustContain)
-                            if (!normMine.Contains(Norm(token))) { ok = false; break; }
-                    // 退路：他写的东西确实是源码那一行的子串，也算对（允许更长的表达式写法）
-                    if (!ok && normMine.Length >= 3 && Norm(line).Contains(normMine)) ok = true;
-
+                    if(!AnswerHitsLine(q.answerText,line))
+                    {s.verdict=0;s.feedback="源码已变化，重新核验题卡。";return;}
+                    if(string.IsNullOrWhiteSpace(s.text)){s.verdict=0;s.feedback="请先填写表达式。";return;}
+                    bool ok=AnswerHitsLine(s.text,line);
                     s.verdict = ok ? 1 : 2;
                     s.feedback = ok
                         ? "源码第 " + lineNo + " 行：" + line.Trim()
-                        : "没对上。源码里确实有那一行（第 " + lineNo + " 行），它包含的表达式不止这一个，再仔细看。";
+                        : "请检查第 " + lineNo + " 行等号右侧的完整表达式，包括最后一个分量和大小写。";
                 }
             }
 
-            SaveState(q, s);
-            SaveResults();
+            if(s.verdict!=0) SaveState(q, s);
         }
 
         void RevealMaterial(QuizQuestion q)
@@ -529,94 +645,98 @@ namespace ShaderLearning
 
         // ─────────────────────────────── 持久化 ───────────────────────────────
 
-        void LoadState(QuizQuestion q, QState s)
+        [Serializable]
+        class Entry
         {
-            for (int i = 0; i < 3; i++)
-                s.nums[i] = EditorPrefs.GetFloat(PrefRoot + q.id + "/n" + i, 0f);
-            s.choice = EditorPrefs.GetInt(PrefRoot + q.id + "/choice", -1);
-            s.text = EditorPrefs.GetString(PrefRoot + q.id + "/text", "");
-            s.verdict = EditorPrefs.GetInt(PrefRoot + q.id + "/verdict", 0);
+            public string id, rule, verdict, savedAt, text, feedback;
+            public string[] fields;
+            public int version, choice;
         }
-
-        void SaveState(QuizQuestion q, QState s)
+        [Serializable]
+        class History
         {
-            for (int i = 0; i < 3; i++) EditorPrefs.SetFloat(PrefRoot + q.id + "/n" + i, s.nums[i]);
-            EditorPrefs.SetInt(PrefRoot + q.id + "/choice", s.choice);
-            EditorPrefs.SetString(PrefRoot + q.id + "/text", s.text ?? "");
-            EditorPrefs.SetInt(PrefRoot + q.id + "/verdict", s.verdict);
+            public int schemaVersion;
+            public List<Entry> items=new List<Entry>();
         }
-
-        void ClearAll()
+        History history;
+        string original;
+        string storage;
+        bool ReadHistory()
         {
-            if (!EditorUtility.DisplayDialog("清空作答", "把本题库所有作答记录清掉？", "清空", "取消")) return;
-            foreach (var q in bank.questions)
-            {
-                for (int i = 0; i < 3; i++) EditorPrefs.DeleteKey(PrefRoot + q.id + "/n" + i);
-                EditorPrefs.DeleteKey(PrefRoot + q.id + "/choice");
-                EditorPrefs.DeleteKey(PrefRoot + q.id + "/text");
-                EditorPrefs.DeleteKey(PrefRoot + q.id + "/verdict");
-            }
-            Reload();
-        }
-
-        void SaveResults()
-        {
-            if (bank == null) return;
-            var sb = new StringBuilder();
-            int passCount = 0;
-            sb.Append("{\n");
-            sb.Append("  \"savedAt\": \"").Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)).Append("\",\n");
-            sb.Append("  \"items\": [\n");
-            for (int i = 0; i < bank.questions.Length; i++)
-            {
-                var q = bank.questions[i];
-                QState s;
-                state.TryGetValue(q.id, out s);
-                int v = s == null ? 0 : s.verdict;
-                if (v == 1) passCount++;
-                sb.Append("    { \"id\": \"").Append(q.id)
-                  .Append("\", \"task\": \"").Append(q.task)
-                  .Append("\", \"verdict\": \"").Append(v == 1 ? "pass" : (v == 2 ? "fail" : "todo"))
-                  .Append("\" }");
-                if (i < bank.questions.Length - 1) sb.Append(",");
-                sb.Append("\n");
-            }
-            sb.Append("  ],\n");
-            sb.Append("  \"pass\": ").Append(passCount).Append(",\n");
-            sb.Append("  \"total\": ").Append(bank.questions.Length).Append("\n}\n");
-
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(ResultsPath));
-                File.WriteAllText(ResultsPath, sb.ToString(), new UTF8Encoding(false));
+                original=File.Exists(storage)?File.ReadAllText(storage):null;
+                history=original==null?new History{schemaVersion=2}:JsonUtility.FromJson<History>(original);
+                if(history==null || history.items==null)throw new InvalidDataException("记录为空");
+                if(history.schemaVersion==0)
+                {
+                    // 旧版只有判定标签，没有作答和题面，保留它们作为历史。
+                    // 初次读取保留原始条目，只有主动保存时才落盘。
+                    history.schemaVersion=2;
+                }
+                if(history.schemaVersion!=2)throw new InvalidDataException("不支持的记录版本");
+                return true;
             }
-            catch (Exception e)
-            {
-                Debug.LogWarning("写 results.json 失败：" + e.Message);
-            }
+            catch(Exception e){loadError="记录读取失败，保留原文件。"+e.Message;return false;}
         }
-
-        // ─────────────────────────────── 工具 ───────────────────────────────
-
-        static Vector3 ToVec(float[] v)
+        void LoadState(QuizQuestion q,QState s)
         {
-            if (v == null) return Vector3.zero;
-            return new Vector3(v.Length > 0 ? v[0] : 0f, v.Length > 1 ? v[1] : 0f, v.Length > 2 ? v[2] : 0f);
-        }
-
-        static float[] ToArr(Vector3 v) { return new[] { v.x, v.y, v.z }; }
-
-        static string Fmt(float[] a)
-        {
-            if (a == null) return "(空)";
-            var sb = new StringBuilder("(");
-            for (int i = 0; i < a.Length; i++)
+            var e=history.items.FindLast(x=>x.id==q.id && x.version==q.version);
+            if(e==null)
             {
-                if (i > 0) sb.Append(", ");
-                sb.Append(a[i].ToString("0.####", CultureInfo.InvariantCulture));
+                for(int i=0;i<3;i++)
+                {
+                    string key=PrefRoot+q.id+"/n"+i;
+                    if(EditorPrefs.HasKey(key))s.fields[i]=EditorPrefs.GetFloat(key).ToString("R",CultureInfo.InvariantCulture);
+                }
+                s.choice=EditorPrefs.GetInt(PrefRoot+q.id+"/choice",-1);
+                s.text=EditorPrefs.GetString(PrefRoot+q.id+"/text","");
+                return;
             }
-            if (a.Length > 1) sb.Append(")");
-            return sb.ToString();
+            if(e.rule!=JsonUtility.ToJson(q))
+            {cardProblems.Add(q.id+" 同版题面已改变，保留历史。请订正或升级题卡版本。");return;}
+            if(e.fields!=null && e.fields.Length==3)s.fields=(string[])e.fields.Clone();
+            s.choice=e.choice;s.text=e.text;s.feedback=e.feedback;
+            s.verdict=e.verdict=="pass"?1:e.verdict=="fail"?2:0;
+        }
+        void SaveState(QuizQuestion q,QState s,bool flush=true)
+        {
+            history.items.Add(new Entry{
+                id=q.id, version=q.version,rule=JsonUtility.ToJson(q),savedAt=DateTime.UtcNow.ToString("O"),
+                text=s.text,fields=(string[])s.fields.Clone(),choice=s.choice,feedback=s.feedback,
+                verdict=s.verdict==1?"pass":s.verdict==2?"fail":"todo"
+            });
+            if(flush)SaveResults();
+        }
+        void SaveDraft()
+        {
+            if(cardProblems.Count!=0)return;
+            foreach(var q in bank.questions)
+                if(state[q.id].verdict==0)SaveState(q,state[q.id],false);
+            SaveResults();
+        }
+        void ClearAll()
+        {
+            if(!EditorUtility.DisplayDialog("重新练习","清空当前显示的答案，保留历史记录。","继续","取消"))return;
+            foreach(var q in bank.questions)SaveState(q,new QState(),false);
+            SaveResults();
+            Reload();
+        }
+        void SaveResults()
+        {
+            try
+            {
+                if((File.Exists(storage)?File.ReadAllText(storage):null)!=original)
+                    throw new IOException("作答文件已在其他地方修改，重新读题库后再提交。");
+                if(original!=null && !original.Contains("\"schemaVersion\"") && !File.Exists(storage+".v1"))
+                    File.Copy(storage,storage+".v1");
+                var json=JsonUtility.ToJson(history,true);
+                File.WriteAllText(storage+".tmp",json,new UTF8Encoding(false));
+                if(original!=null)File.Replace(storage+".tmp",storage,null);
+                else File.Move(storage+".tmp",storage);
+                original=json;
+            }
+            catch(Exception e){ShowNotification(new GUIContent("未保存 · "+e.Message));Debug.LogWarning(e.Message);}
         }
     }
 }

@@ -46,6 +46,7 @@ param(
     [string]$Message,
     [string]$Task,
     [string]$NextTask,
+    [string]$NextSegment,
     [ValidateSet('未开始', '进行中', '已完成')]
     [string]$NextState,
     [string]$NextEntry,
@@ -90,7 +91,7 @@ if ($Resume) {
 
     Write-Host "`n== 最后一条尾注 ==" -ForegroundColor Cyan
     $notes = ($text -split "`r?`n") | Where-Object { $_ -match '^- \d{4}-\d{2}-\d{2} \|' }
-    if ($notes) { $notes | Select-Object -Last 1 | ForEach-Object { Write-Host "  $_" } }
+    if ($notes) { $notes | Select-Object -First 1 | ForEach-Object { Write-Host "  $_" } }
     else { Write-Host "  （还没有尾注）" }
 
     Write-Host "`n提醒：开工前把状态块的「激活主机」填成 $(Get-Today) 的主机名 $env:COMPUTERNAME" -ForegroundColor DarkGray
@@ -112,6 +113,15 @@ function Set-StateField {
 # 本段已结束 → 释放主机占用
 $raw = Set-StateField $raw '激活主机' '""'
 # 下次要做的事：状态由 -NextState 显式给出，不靠推断
+$oldTask=[regex]::Match($raw,'(?m)^当前任务: *(\S+)').Groups[1].Value
+if(!$NextTask){$NextTask=$oldTask}
+if(!$NextSegment -and $NextTask -ne $oldTask){$NextSegment="$NextTask-01"}
+if($NextSegment){
+    if(!$NextSegment.StartsWith("$NextTask-")){throw 'NextSegment 与 NextTask 不一致'}
+    $null=& (Join-Path $PSScriptRoot 'segment.ps1') -Id $NextSegment -ProjectPath $ProjectPath
+    $raw=Set-StateField $raw '当前小段' $NextSegment
+}
+$raw=Set-StateField $raw '当前阶段' ($NextTask.Substring(1).Split('.')[0])
 if ($NextTask) { $raw = Set-StateField $raw '当前任务' $NextTask }
 if ($NextState) { $raw = Set-StateField $raw '任务状态' $NextState }
 $raw = Set-StateField $raw '最后更新' (Get-Today)
@@ -140,19 +150,39 @@ if ($raw -match [regex]::Escape($marker)) {
     $raw = $raw.TrimEnd() + "`r`n`r`n" + $newNote + "`r`n"
 }
 
+$bank=(Get-Content (Join-Path $ProjectPath LEARNING/task-knowledge.json) -Encoding utf8 -Raw|ConvertFrom-Json).tasks
+foreach($key in $bank.PSObject.Properties.Name){
+    $states=@(foreach($s in $bank.$key.segments){
+        $file=Join-Path $ProjectPath "LEARNING/sessions/$($s.id).json"
+        if(Test-Path $file){
+            $logs=(Get-Content $file -Encoding utf8 -Raw|ConvertFrom-Json).attempts
+            if($logs.Count){ $logs[-1].result }
+        }
+    })
+    $pattern='(?m)^- \[[ ~]\](?= \*\*'+[regex]::Escape($key)+'\*\*)'
+    if(@($states | Where-Object {$_ -eq '通过'}).Count -eq $bank.$key.segments.Count){
+        $raw=[regex]::Replace($raw,$pattern,'- [x]')
+    }elseif($states.Count -or ($key -eq $NextTask -and $NextState -eq '进行中')){
+        $raw=[regex]::Replace($raw,$pattern,'- [~]')
+    }
+}
 Set-Content -Path $progressPath -Value $raw -Encoding UTF8 -NoNewline
-Write-Host "已更新 PROGRESS.md" -ForegroundColor Green
+& (Join-Path $PSScriptRoot 'daily-brief.ps1') -ProjectPath $ProjectPath -Force -Quiet
+Write-Host "已更新 PROGRESS.md"  -ForegroundColor Green
 Write-Host "  尾注: $newNote"
 
 # ── 3. 提交并推送 ──
 Write-Host "`n== 同步到远程 ==" -ForegroundColor Cyan
 git -C $ProjectPath add -A
+if($LASTEXITCODE -ne 0){throw "暂存未完成，请检查 git status"}
 git -C $ProjectPath commit -q -m $Message
+if($LASTEXITCODE -ne 0){throw "提交未完成，请检查 git status"}
 Write-Host "  已提交: $Message"
 
 if (-not $NoPush) {
     if (git -C $ProjectPath remote) {
         git -C $ProjectPath push 2>&1 | ForEach-Object { "  $_" }
+        if($LASTEXITCODE -ne 0){throw "推送未完成，本地提交已保留"}
         Write-Host "  已推送" -ForegroundColor Green
     } else {
         Write-Host "  尚未配置远程仓库，跳过推送（见 HANDOFF.md 第 6 节）" -ForegroundColor Yellow
@@ -163,6 +193,6 @@ if (-not $NoPush) {
 $probe = Join-Path $ProjectPath '.unity-mcp\unity-mcp.ps1'
 if (Test-Path $probe) {
     Write-Host "`n== MCP 通道自检 ==" -ForegroundColor Cyan
-    try { & pwsh -NoProfile -File $probe probe 2>&1 | ForEach-Object { "  $_" } }
+    try { & pwsh -NoProfile -File $probe probe -Url http://127.0.0.1:8082/mcp -NoFallback 2>&1 | ForEach-Object { "  $_" } }
     catch { Write-Host "  自检失败（Unity 可能没开）" -ForegroundColor Yellow }
 }

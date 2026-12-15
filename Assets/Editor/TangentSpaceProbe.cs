@@ -155,19 +155,19 @@ namespace ShaderLearning
             sb.AppendLine("  与导入切线夹角 : 平均 " + F(mean) + "°  中位 " + F(median) + "°  最大 " + F(maxAngle) + "°");
             sb.AppendLine("  接缝/镜像(>45°): " + mismatch + " 个三角形，占 " + F(100f * mismatch / angles.Count) + "%");
             sb.AppendLine("  顶点T⊥顶点N    : " + (perpChecked > 0 ? ("max |dot(T,N)| = " + F(maxPerp)) : "无法线数据"));
-            sb.AppendLine("  TANGENT.w 分布 : +1 有 " + wPos + " 个，−1 有 " + wNeg + " 个");
-            sb.AppendLine("  验证 URP 公式  : sgn·cross(N,T) 与 UV 反解的 B 同向 " + formulaAgree + " / " + formulaTotal
+            sb.AppendLine("  三角形角点的 TANGENT.w 分布 : +1 有 " + wPos + " 个，−1 有 " + wNeg + " 个");
+            sb.AppendLine("  角点符号检查  : w 与面基判断的 UV 朝向同号 " + formulaAgree + " / " + formulaTotal
                           + "（" + F(formulaTotal > 0 ? 100f * formulaAgree / formulaTotal : 0f) + "%）");
             sb.AppendLine();
             if (mean < 10f)
-                sb.Append("  结论：切线确实由 UV 反解得到（平均夹角 " + F(mean) + "° 很小）。")
-                  .Append("「切线空间相对贴图的坐标系(UV)」成立；它与贴图**内容**、相机都无关。");
+                sb.Append("  结论：该网格的切线与 UV 反解方向接近（平均夹角 " + F(mean) + "° 很小）。")
+                  .Append("本次计算仅使用网格属性，未读取贴图内容或相机。");
             else
                 sb.Append("  结论：平均夹角偏大（" + F(mean) + "°）。常见原因：网格切线经过手工修改/平滑平均、")
                   .Append("或导入时 Tangents 用了不同于 UV 的算法。此时请把本结果当成「这个网格的切线不是纯 UV 解」，不要当成公式错。");
 
             if (wNeg > wPos)
-                sb.Append("\n  说明：这个网格所有顶点的 TANGENT.w 都是 −1 —— 它的 UV 里 v 轴方向与右手系相反。")
+                sb.Append("\n  说明：本次采样的大多数角点的 TANGENT.w 都是 −1 —— 它的 UV 里 v 轴方向与右手系相反。")
                   .Append("URP 的 `sgn * cross(N, T)` 里那个 sgn 就是干这个的：把顺序固定成 B = cross(N,T)，再用 w 翻回 UV 的真实方向。");
 
             Debug.Log(sb.ToString());

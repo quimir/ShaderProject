@@ -101,7 +101,21 @@ function Test-EndpointIdentity {
         $info = $text | ConvertFrom-Json -Depth 20
         $names = @($info.instances | ForEach-Object { $_.name })
         if ($names.Count -eq 0) { return '服务端没有注册任何 Unity 实例' }
-        if ($names -contains $script:expectedProject) { return $null }
+        if ($names -contains $script:expectedProject) {
+            $matching = @($info.instances | Where-Object name -eq $script:expectedProject)
+            if ($matching.Count -ne 1) { return '有多个同名工程，无法确定实例' }
+            # 多实例共享端点时必须在本次 HTTP 会话内绑定工程。
+            if ($names.Count -gt 1) {
+                $target = $matching[0].id
+                if (!$target) { return '本工程缺少实例 ID' }
+                $selection = Invoke-McpRequest -Method 'tools/call' -Params @{
+                    name = 'set_active_instance'; arguments = @{ instance = $target }
+                }
+                $confirmation = @($selection.result.content | ForEach-Object { $_.text }) -join ' '
+                if ($selection.result.isError -or !$confirmation.Contains($target)) { return '本会话未能绑定目标实例' }
+            }
+            return $null
+        }
         return "服务的是 [$($names -join ', ')]，不是 $($script:expectedProject)"
     } catch {
         return "读实例表失败：$($_.Exception.Message.Split([Environment]::NewLine)[0])"

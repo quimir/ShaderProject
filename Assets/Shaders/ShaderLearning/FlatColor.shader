@@ -24,14 +24,24 @@ Shader "ShaderLearning/FlatColor"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma shader_feature_local _LEARNING_PROBE
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RealtimeLights.hlsl"
+
+            // 只在观察器的临时材质上启用。固定正交观察窗口，绕过显示与后处理。
+            #if defined(_LEARNING_PROBE)
+            float4x4 _LabVP;
+            float _LabSlot;
+            float _LabAxis;
+            float _LabAngle;
+            #endif
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
+                float4 positions1:POSITION0;
             };
 
             struct Varyings
@@ -46,7 +56,10 @@ Shader "ShaderLearning/FlatColor"
                 Varyings OUT;
                 OUT.positionHCS = TransformObjectToHClip(IN.positionOS.xyz);
 
-                // 法线必须转到世界空间：光源方向是世界空间的量，
+                #if defined(_LEARNING_PROBE)
+                OUT.positionHCS = mul(_LabVP, float4(TransformObjectToWorld(IN.positionOS.xyz), 1));
+                #endif
+                // 选择世界空间以匹配光源的方向，
                 // 两个向量只有在同一个坐标系里做点乘才有意义。
                 OUT.normalWS = TransformObjectToWorldNormal(IN.normalOS);
 
@@ -57,49 +70,45 @@ Shader "ShaderLearning/FlatColor"
                 return OUT;
             }
 
-            half4 frag(Varyings IN) : SV_Target
+            float4 frag(Varyings IN) : SV_Target
             {
                 half3 N = normalize(IN.normalWS);
                 half3 L = normalize(IN.lightDirWS);
 
-                // ═══════════════════════════════════════════════════════════
-                // T0.2 已完成（2026-10-12 收尾，四条判据全部亲手验证过，详见
-                // LEARNING/notes/shader-math.md 的「T0.2 已验证」一节）：
-                //   · dot(N, L) = +1 正对光源，0 是明暗交界线（球面上的大圆），-1 完全背光
-                //   · 不做 saturate：背光侧的负数写进颜色通道被截断成 0，画面纯黑
-                //   · 加 saturate：与上一条的截图完全一样（两边都是 0），但值域当场干净
-                //   · abs(dot) 没有恢复任何信息，只是在交界线处留下一道缝
-                // 收尾截图：LEARNING/shots/T0.2-04-saturate-final.png
-                // ═══════════════════════════════════════════════════════════
-
-                half ndotl = saturate(dot(N, L));   // ← 纪律：就地 saturate。下面当占位用，T0.3 写完就替换
-
-                // ═══════════════════════════════════════════════════════════
-                // T0.3 —— TODO(YG)：伪造一组切线空间的轴，把 T / B / N 染成 红 / 绿 / 蓝
-                //
-                // 胶水（我已经写好，不用动）：
-                //   half3 up = half3(0, 1, 0);   // 一条固定的世界参考轴，只用来和 N 叉出切线
-                //
-                // 你要写的三行：
-                //   1) half3 T = ____;      // 用 cross 造一条垂直于 N 的切线
-                //                           //   想清楚：cross(N, up) 与 cross(up, N) 差在哪？哪个才像"切线"？
-                //   2) half3 B = ____;      // 第三条轴由已知两条轴得到（还是 cross，自己挑顺序）
-                //   3) half3 color = ____;  // T→红、B→绿、N→蓝（这个映射是约定，照抄）
-                //
-                // 两个坑，自己撞，撞完再说：
-                //   · 轴的分量可能是负的，而颜色通道不收负数 —— 你打算怎么处理？
-                //   · 球体两极 N 与 up 平行，cross 出来是零向量 —— 对它 normalize 会发生什么？
-                //     先猜，再看画面和 Console。
-                // ═══════════════════════════════════════════════════════════
-
+                // T0.2 灰度实验见 LEARNING/notes/shader-math.md。
+                // T0.3 这里只用固定参考轴构造 T。此处不读取网格的 UV 切线。
                 half3 up = half3(0, 1, 0);
+                half3 crossRaw = cross(N, up);
+                half lengthCross = length(crossRaw);
 
-                half3 T=normalize(cross(N,up));
+                // 平行时保留原始读数，后续方向标为无定义。灰色只是显示占位。
+                bool valid = lengthCross > 0;
+                half3 T = valid ? normalize(crossRaw) : half3(0, 0, 0);
+                half3 B = valid ? normalize(cross(N, T)) : half3(0, 0, 0);
 
-                half3 B=normalize(cross(N,T));
+                // YG 的默认显示。一次把一整根轴编码到 RGB。
+                half3 color = T * 0.5 + 0.5;
 
-                half3 color = T*0.5+0.5;
-
+                #if defined(_LEARNING_PROBE)
+                if (_LabAxis == 1) color = B * 0.5 + 0.5;
+                if (_LabAxis == 2) color = N * 0.5 + 0.5;
+                if (_LabSlot == 1) return float4(IN.normalWS, 1);
+                if (_LabSlot == 2) return float4(N, 1);
+                if (_LabSlot == 3) return float4(up, 1);
+                if (_LabSlot == 4) return float4(crossRaw, 1);
+                if (_LabSlot == 5) return float4(lengthCross, 0, 0, 1);
+                if (_LabSlot == 6) return float4(T, valid ? 1 : -1);
+                if (_LabSlot == 7) return float4(B, valid ? 1 : -1);
+                if (_LabSlot == 8) return float4(color, valid || _LabAxis == 2 ? 1 : -1);
+                if (_LabSlot == 9)
+                {
+                    // TODO(YG) T0.4：用 _LabAngle（弧度）手写绕 Z 的旋转。
+                    // 用 return float4(旋转结果, 1); 替换下方占位。-1 表示尚未接入。
+                    return float4(0, 0, 0, -1);
+                }
+                // 回读通路校准，负数与大于 1 的值均应保留。
+                if (_LabSlot == 10) return float4(-2, 0.5, 3, 1);
+                #endif
                 return half4(color, 1.0);
             }
             ENDHLSL

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>空间实验室 · ShaderProject</title>
+<link rel="stylesheet" href="lab.css">
+</head>
+<body>
+<header><div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 2 31 10 31 25 17 32 3 25 3 10Z M17 32V17L3 10 M17 17L31 10 M10 6L24 13 24 21"/></svg>ShaderProject <span>空间实验室</span></div>
+<div class="tools"><span class="status">离线 · 理论值</span><button id="import" title="导入 Shader Debugger 保存的 txt">读快照</button><input id="snapshot" type="file" accept=".txt" hidden><button id="save">保存实验 ↓</button><button id="reset">重置</button></div></header>
+<main>
+<nav id="nav" aria-label="实验"></nav>
+<div class="heading"><div><h1 id="title"></h1><p id="intuition"></p></div><div class="tools"><button id="auto">▶ 演示</button><button id="front">正视</button><button id="iso">立体</button></div></div>
+<div class="columns">
+<section class="stage">
+<div class="viewport"><canvas id="scene" aria-label="拖动空白旋转，拖动圆点改变箭头，滚轮缩放"></canvas>
+<div id="legend"></div><div class="gesture">拖圆点改输入　·　拖背景旋转　·　滚轮缩放</div></div>
+<div id="readout"></div>
+</section>
+<section class="panel"><div class="sub"><b>输入与条件</b><span id="space"></span></div>
+<div id="controls"></div>
+<div class="sub"><b>计算过程</b><button id="step">分步看</button></div>
+<div id="steps"></div>
+<div class="sub"><b>HLSL 对照</b><span>观察表达式</span></div>
+<pre id="code"></pre></section>
+</div>
+<section id="comparison" hidden></section>
+<div class="bottom"><div><b>试一试</b> <span id="try"></span></div>
+<label>我的预测<input id="guess" placeholder="操作前先记一句"></label><label>实际观察<input id="observation" placeholder="保存时和读数一起导出"></label></div>
+<footer>原始数值独立于显示颜色　/　保留四位小数，导出包含原始输入　/　Three.js r160</footer>
+</main>
+<script src="vendor/three.min.js"></script><script src="math.js"></script><script src="lab.js"></script><script src="scene.js"></script>
+</body></html>

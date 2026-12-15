@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    生成每日学习简报：昨天学了什么、今天要学什么、还剩多少。
+    生成每日简报，汇总里程碑、本段实验和验收条件。
 
 .DESCRIPTION
     从 LEARNING/PROGRESS.md 的状态块与任务清单里解析出进度，渲染成人可读的简报，
@@ -47,7 +47,7 @@ $today     = (Get-Date).ToString('yyyy-MM-dd')
 $todayFile = Join-Path $dailyDir "$today.md"
 $liveFile  = Join-Path $dailyDir 'TODAY.md'
 
-if ((Test-Path $todayFile) -and -not $Force) {
+if ((Test-Path $todayFile) -and (Test-Path $liveFile) -and ((Get-Content $liveFile -Encoding utf8 -TotalCount 1) -like "*$today*") -and -not $Force) {
     if (-not $Quiet) {
         Write-Host "今日简报已存在：$todayFile" -ForegroundColor Yellow
         Write-Host (Get-Content $todayFile -Raw -Encoding UTF8)
@@ -71,8 +71,8 @@ $status   = Get-StateField $raw '任务状态'
 $activeOn = Get-StateField $raw '激活主机'
 $nextIn   = Get-StateField $raw '下一段入口'
 
-# ── 统计任务完成度 ──
-$allTasks = [regex]::Matches($raw, '(?m)^- \[( |x|~)\]\s+\*\*(T\d+\.\d+)\*\*\s*`\[(\d+)min\]`\s*(.+?)\s*$')
+# ── 统计里程碑完成度 ──
+$allTasks = [regex]::Matches($raw, '(?m)^- \[( |x|~)\]\s+\*\*(T\d+\.\d+)\*\*\s+(.+?)\s*$')
 $total = $allTasks.Count
 $done  = 0; $doing = 0
 $perStage = @{}
@@ -84,12 +84,6 @@ foreach ($m in $allTasks) {
     $perStage[$st].total++
     if ($mark -eq 'x') { $done++; $perStage[$st].done++ }
     elseif ($mark -eq '~') { $doing++ }
-}
-
-# 剩余分钟数（未完成任务按标注时长估算）
-$remainMin = 0
-foreach ($m in $allTasks) {
-    if ($m.Groups[1].Value -ne 'x') { $remainMin += [int]$m.Groups[3].Value }
 }
 
 # ── 尾注（区分「今天」与「昨天」）──
@@ -104,26 +98,25 @@ function Format-Notes {
     return (($Items | ForEach-Object { $_ -replace '^- ', '  - ' }) -join "`n")
 }
 
-# ── 当前任务原文（含产物与判据）──
-$currentBlock = ''
-if ($task) {
-    $esc = [regex]::Escape("**$task**")
-    $idx = $raw.IndexOf("**$task**")
-    if ($idx -ge 0) {
-        $tail = $raw.Substring($idx)
-        $lines = $tail -split "`r?`n"
-        $buf = @()
-        foreach ($ln in $lines) {
-            if ($buf.Count -gt 0 -and $ln -match '^- \[') { break }
-            $buf += $ln
-            if ($buf.Count -gt 8) { break }
-        }
-        $currentBlock = ($buf -join "`n").TrimEnd()
+# 保留多行任务说明，包括第八行之后的验收补充。展示上限为 40 行，冻结条件以卡为准。
+$details=@()
+$collect=$false
+foreach($line in ($raw -split "\r?\n")){
+    if($line -match '^- \[[ x~]\]\s+\*\*(T\d+\.\d+)\*\*'){
+        if($collect){break}
+        $collect=($Matches[1] -eq $task)
+        continue
+    }
+    if($collect){
+        if($line -match '^(#|---)' -or $details.Count -ge 40){break}
+        if($line.Trim()){ $details+=$line.Trim() }
     }
 }
-
+$segment=Get-StateField $raw '当前小段'
+if(!$segment){$segment="$task-01"}
+if(!$segment.StartsWith("$task-")){throw "当前任务和小段不匹配，请检查 PROGRESS.md"}
+$cardLines = & (Join-Path $PSScriptRoot 'segment.ps1') -Id $segment -ProjectPath $ProjectPath
 $pct = if ($total -gt 0) { [math]::Round(100 * $done / $total, 0) } else { 0 }
-$hoursRemain = [math]::Round($remainMin / 60, 1)
 
 # ── 渲染简报 ──
 $nl = "`r`n"
@@ -131,7 +124,7 @@ $sb = New-Object System.Text.StringBuilder
 [void]$sb.AppendLine("# 今日学习简报 · $today")
 [void]$sb.AppendLine()
 [void]$sb.AppendLine("> 本文件由 ``LEARNING/daily-brief.ps1`` 生成，供任意 AI 壳（DSH / ZCode / 其他）读取。")
-[void]$sb.AppendLine("> 每日 09:00 自动刷新。稳定入口始终是 ``.daily/TODAY.md``。")
+[void]$sb.AppendLine("> 每日 09:00 简报。稳定入口始终是 ``.daily/TODAY.md``。")
 [void]$sb.AppendLine()
 [void]$sb.AppendLine('## 1. 进度总览')
 [void]$sb.AppendLine()
@@ -139,8 +132,7 @@ $sb = New-Object System.Text.StringBuilder
 [void]$sb.AppendLine('|---|---|')
 [void]$sb.AppendLine("| 当前阶段 | 阶段 $stage |")
 [void]$sb.AppendLine("| 当前任务 | ``$task``（$status） |")
-[void]$sb.AppendLine("| 任务完成度 | $done / $total（$pct%） |")
-[void]$sb.AppendLine("| 剩余预估 | 约 $hoursRemain 小时（$remainMin 分钟） |")
+[void]$sb.AppendLine("| 里程碑完成度 | $done / $total（$pct%） |")
 if ($activeOn) { [void]$sb.AppendLine("| 激活主机 | **$activeOn**（另一台正在用，先别动） |") }
 [void]$sb.AppendLine()
 [void]$sb.AppendLine('## 2. 昨天学了什么')
@@ -149,43 +141,15 @@ if ($activeOn) { [void]$sb.AppendLine("| 激活主机 | **$activeOn**（另一�
 [void]$sb.AppendLine()
 [void]$sb.AppendLine('## 3. 今天要学什么')
 [void]$sb.AppendLine()
-if ($nextIn) { [void]$sb.AppendLine("**入口**：$nextIn") }
+if ($nextIn) { [void]$sb.AppendLine("**入口**　$nextIn") }
 [void]$sb.AppendLine()
-if ($currentBlock) {
-    [void]$sb.AppendLine('```markdown')
-    [void]$sb.AppendLine($currentBlock)
-    [void]$sb.AppendLine('```')
-} else {
-    [void]$sb.AppendLine('（状态块里的当前任务在清单中定位失败，请检查 PROGRESS.md）')
-}
+foreach($line in $details){ [void]$sb.AppendLine($line) }
+foreach($line in $cardLines){ [void]$sb.AppendLine($line) }
 [void]$sb.AppendLine()
-
-# ── 知识卡：这一课要用的数学 + 在图形学里的位置 ──
-# 数据来自 LEARNING/task-knowledge.json，任何壳读简报都能拿到，不依赖谁记得。
-$knowledgePath = Join-Path $ProjectPath 'LEARNING\task-knowledge.json'
-if ((Test-Path $knowledgePath) -and $task) {
-    try {
-        $kb = (Get-Content $knowledgePath -Raw -Encoding UTF8 | ConvertFrom-Json).tasks
-        $card = $kb.$task
-        if ($card) {
-            [void]$sb.AppendLine('## 3b. 这一课的知识坐标')
-            [void]$sb.AppendLine()
-            [void]$sb.AppendLine("**数学**：$($card.math)")
-            [void]$sb.AppendLine()
-            [void]$sb.AppendLine("**图形学归属**：$($card.graphics)")
-            [void]$sb.AppendLine()
-            [void]$sb.AppendLine("**这一课要掌握**：$($card.learn)")
-            [void]$sb.AppendLine()
-            [void]$sb.AppendLine('> 动手之前先讲清上面这些数学概念（几何意义优先于公式），')
-            [void]$sb.AppendLine('> 讲完让他自己猜、自己验证，公式全表见 [`notes/shader-math.md`](../LEARNING/notes/shader-math.md)。')
-            [void]$sb.AppendLine()
-        }
-    } catch {
-        [void]$sb.AppendLine("> （task-knowledge.json 解析失败：$($_.Exception.Message)）")
-        [void]$sb.AppendLine()
-    }
-}
-
+[void]$sb.AppendLine('[九段讲义](../LEARNING/lessons/start.md) · [方言词典](../LEARNING/lessons/dialect.md) · [学习路线](../LEARNING/ROADMAP.md)')
+[void]$sb.AppendLine()
+[void]$sb.AppendLine('开课先运行 `pwsh -File LEARNING/segment.ps1 -Start`。新概念先讲直观和前置，再演示几何。先听预测，再推导、手写和验证。')
+[void]$sb.AppendLine()
 # ── 课后补充：任务完成后的深入材料 + 小练习 ──
 # 只在「已完成」时出现——正在进行时抛这些会变成同课压力，也会违背「主线优先」。
 # 「深入」条目里的讲次编号来自 LEARNING/resources-index.json（真实抓取），不是凭记忆写的。
@@ -220,7 +184,7 @@ if ((Test-Path $supplPath) -and $task -and $status -eq '已完成') {
 }
 
 if ($todayNotes.Count -gt 0) {
-    [void]$sb.AppendLine('## 4. 今天已完成的段落')
+    [void]$sb.AppendLine('## 4. 今天的记录（含工具维护）')
     [void]$sb.AppendLine()
     [void]$sb.AppendLine((Format-Notes $todayNotes))
 }
@@ -254,10 +218,8 @@ if (Test-Path $mathNote) {
 
 [void]$sb.AppendLine('---')
 [void]$sb.AppendLine()
-[void]$sb.AppendLine('**下一步动作**：按「今天要学什么」的入口开始，30–40 分钟一段；')
-[void]$sb.AppendLine('收尾时运行 `pwsh -NoProfile -File LEARNING/sync.ps1 -Message "..." -Task <ID> -NextTask <下一个ID> -NextState <未开始|进行中> -Minutes <分钟> -Note "..."`')
-[void]$sb.AppendLine('（提交后由 git 钩子自动 push，无需手动。想临时跳过推送：设环境变量 `GIT_SKIP_AUTOPUSH=1`。）')
 
+[void]$sb.AppendLine('用 segment.ps1 -Result 通过/继续/待验证/作废 -Evidence "读数或证据路径" 记录结果。同步时用 -NextSegment 指定下一张卡。')
 $content = $sb.ToString()
 
 [System.IO.File]::WriteAllText($todayFile, $content, (New-Object System.Text.UTF8Encoding($false)))
