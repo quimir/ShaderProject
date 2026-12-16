@@ -1,29 +1,119 @@
 {
-  "_说明": "资源索引：只收录经核实存在的课程讲次与书本出处。讲次编号与讲题取自 games-cn.org 课程主页（2026-10 抓取），不是凭记忆写的。",
+  "_说明": "afterClass 按小段记录可选资料，第一项为主推荐。给出标题、语言、链接和导读。课程讲次按实际录像核对。",
   "_不确定性声明": {
     "视频时间戳": "刻意不写。bilibili 接口有反爬（412/-799），无法核实具体时间戳；凭记忆写出的时间戳会误导，宁缺毋滥。看讲次足够定位。",
     "RTR4 章节号": "章号取自该译本公开的章节目录范围（第 1–26 章），小节号未逐条核实，引用时以关键词检索为准。",
-    "GAMES101 第 17/18 讲": "主页讲次列表中未单独列出（疑为答疑/补充讲），引用时跳过。"
+    "GAMES101": "games-cn.org 的暂定大纲把二维、三维变换拆成两讲。录像合在第 3 讲，着色频率在第 8 讲。按授课教师的课程表和 B 站实际选集定位。"
+  },
+  "afterClass": {
+    "T0.3-01": [
+      {
+        "title": "Unity 6 · 在 URP 中将着色器中的法线矢量可视化",
+        "format": "中文文档",
+        "url": "https://docs.unity3d.com/cn/6000.0/Manual/urp/writing-shaders-urp-unlit-normals.html",
+        "focus": "只看第 3–5 步的两张胶囊图。对照球体的 color，看看负分量怎样从黑色区域里显现。示例直接编码插值法线，我们的 N 页先做 normalize 再编码。"
+      },
+      {
+        "title": "闫令琪 · GAMES101 第 8 讲 Shading 2",
+        "format": "中文视频",
+        "url": "https://www.bilibili.com/video/av90798049/",
+        "focus": "选 Lecture 08，只看着色频率和图形管线。沿着三角形的三个顶点找到片元里的 normalWS，看到纹理映射就可以停。"
+      }
+    ],
+    "T0.3-02": [
+      {
+        "title": "3Blue1Brown · 基变换",
+        "format": "官方双语视频",
+        "url": "https://www.bilibili.com/video/BV1ys411472E?p=13",
+        "focus": "只看开头两个人如何描述同一根箭头。留意哪两根基向量换了，和实验里固定 A、只转坐标轴的操作对照。矩阵求逆可以跳过。"
+      }
+    ],
+    "T0.3-03": [
+      {
+        "title": "3Blue1Brown · Dot products and duality",
+        "format": "英文图文",
+        "url": "https://www.3blue1brown.com/lessons/dot-products/",
+        "focus": "看 Geometric Interpretation 的投影图。把投影轴拉长，区分带符号的投影长度和还要乘上轴长的点积。后面的对偶性可以跳过。"
+      }
+    ],
+    "T0.3-04": [
+      {
+        "title": "3Blue1Brown · Cross products",
+        "format": "英文图文",
+        "url": "https://www.3blue1brown.com/lessons/cross-products/",
+        "focus": "从 Two dimensions 的平行四边形看到三维垂直箭头。二维图用正负标顺序，三维实验用箭头朝向表示顺序，箭头长度对应面积。"
+      }
+    ],
+    "T0.3-05": [
+      {
+        "title": "3D Math Primer · Vectors",
+        "format": "英文图文",
+        "url": "https://gamemath.com/book/vectors.html",
+        "focus": "搜 anticommutative 看交换次序，再看图 2.28、2.29 下方的面积推导。两箭头平行时高度归零，叉积为零，不能再取单位方向。"
+      }
+    ],
+    "T0.3-06": [
+      {
+        "title": "Unity 6 · 网格顶点数据",
+        "format": "中文文档",
+        "url": "https://docs.unity3d.com/cn/6000.0/Manual/mesh-vertex-data.html",
+        "focus": "只读「切线」和「纹理坐标 (UV)」。网格的 T 沿 U 增大方向，固定 up 构造的 T 没有读 UV，所以两者可以不同。"
+      }
+    ],
+    "T0.3-07": [
+      {
+        "title": "LearnOpenGL 中文版 · 法线贴图",
+        "format": "中文图文",
+        "url": "https://learnopengl-cn.github.io/05%20Advanced%20Lighting/04%20Normal%20Mapping/",
+        "focus": "只看「手工计算切线和副切线」末尾的平面 TBN 图，对照三张方向图。文中切线来自 UV，示例用 GLSL，本段使用固定 up 和 HLSL，轴的符号按自己的构造核对。"
+      }
+    ],
+    "T0.4-01": [
+      {
+        "title": "3Blue1Brown · 矩阵与线性变换",
+        "format": "官方双语视频",
+        "url": "https://www.bilibili.com/video/BV1ys411472E?p=4",
+        "focus": "看网格移动时两根基向量的终点，找到它们和矩阵两列的对应关系。这里用列向量约定。"
+      }
+    ],
+    "T0.4-02": [
+      {
+        "title": "闫令琪 · GAMES101 第 3 讲 Transformation",
+        "format": "英文课件",
+        "url": "https://sites.cs.ucsb.edu/~lingqi/teaching/resources/GAMES101_Lecture_03.pdf",
+        "focus": "搜 Rotation Matrix，看二维旋转如何移动两个基向量。用当时的 0° 和 120° 对照 rotatedN，绕 Z 轴时保留 Z 分量。"
+      }
+    ]
   },
 
   "courses": {
     "games101": {
       "name": "GAMES101 现代计算机图形学入门（闫令琪）",
-      "homepage": "https://games-cn.org/intro-graphics/",
-      "note": "中文，免费，作业有自动评分。B 站有官方全集（在课程主页内查找入口）。",
+      "homepage": "https://sites.cs.ucsb.edu/~lingqi/teaching/games101.html",
+      "playlist": "https://www.bilibili.com/video/av90798049/",
+      "note": "中文授课，英文课件。下列编号与实际选集一致，中文主题按课程表概括。",
       "lectures": {
-        "6": "光栅化（离散化三角形）",
-        "7": "光栅化（深度测试与抗锯齿）",
-        "8": "着色（光照与基本着色模型）",
-        "9": "着色（着色频率、图形管线、纹理映射）",
+        "2": "向量与线性代数",
+        "3": "变换（二维与三维）",
+        "4": "变换（模型、视图、投影）",
+        "5": "光栅化（离散化三角形）",
+        "6": "光栅化（深度测试与抗锯齿）",
+        "7": "着色（光照与基本着色模型）",
+        "8": "着色（着色频率、图形管线、纹理映射）",
+        "9": "着色（插值、高级纹理映射）",
         "10": "几何（基本表示方法）",
         "11": "几何（曲线与曲面）",
-        "12": "几何（前沿动态）",
+        "12": "几何（网格处理）、阴影图",
         "13": "光线追踪（基本原理）",
         "14": "光线追踪（加速结构）",
-        "15": "路径追踪与光的传播理论",
-        "16": "复杂外观建模与光的传播、实时光线追踪（前沿动态）",
-        "19": "动画与模拟（基本概念、逆运动学、质点弹簧系统）"
+        "15": "光线追踪（辐射度量学、渲染方程与全局光照）",
+        "16": "光线追踪（蒙特卡洛积分与路径追踪）",
+        "17": "材质与外观",
+        "18": "高级光线传播与复杂外观建模",
+        "19": "相机与透镜",
+        "20": "光场、颜色与感知",
+        "21": "动画与模拟（基本概念、质点弹簧系统、运动学）",
+        "22": "动画与模拟（求解常微分方程、刚体与流体）"
       }
     },
     "games202": {

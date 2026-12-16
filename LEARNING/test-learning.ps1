@@ -11,7 +11,7 @@ function Get-TestCard([string]$id,[switch]$start,[string]$result){
 }
 try{
     [void][IO.Directory]::CreateDirectory($dir)
-    foreach($file in 'PROGRESS.md','task-knowledge.json','task-supplements.json','segment.ps1','daily-brief.ps1','sync.ps1'){
+    foreach($file in 'PROGRESS.md','task-knowledge.json','task-supplements.json','resources-index.json','after-class.ps1','segment.ps1','daily-brief.ps1','sync.ps1'){
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $dir
     }
     $index=Join-Path $dir task-knowledge.json
@@ -31,15 +31,25 @@ try{
             $done[$s.id]=$true
         }
     }
+    $resources=(Get-Content "$dir/resources-index.json" -Raw -Encoding utf8|ConvertFrom-Json).afterClass
+    foreach($key in $resources.PSObject.Properties.Name){
+        Assert-LearningCheck ($done[$key] -and $resources.$key.Count -in 1,2) "选读条目不匹配 $key"
+        foreach($item in $resources.$key){
+            Assert-LearningCheck ($item.title -and $item.focus -and $item.format -and $item.url -match '^https://') "资料不完整 $key"
+        }
+    }
+    Assert-LearningCheck (!(& "$dir/after-class.ps1")) '无记录时不应显示课后资料'
     $card='T0.3-04'
     $null=Get-TestCard $card -Start
     $db.tasks.'T0.3'.segments[3].accept='新判据'
     $db.version++
     $db|ConvertTo-Json -Depth 12|Set-Content $index -Encoding utf8
     Assert-LearningCheck (-not ((Get-TestCard $card) -match '新判据')) '旧题被覆盖'
-    $null=Get-TestCard $card -Result '继续'
+    $end=Get-TestCard $card -Result '继续'
+    Assert-LearningCheck ($end -match 'Cross products' -and $end -match '不计验收') '继续学习时漏掉可选资料'
     Assert-LearningCheck ((Get-TestCard $card) -match '测试值') '未恢复作答'
     $null=Get-TestCard $card -Result '作废'
+    Assert-LearningCheck (!(& "$dir/after-class.ps1")) '作废后仍显示资料'
     Assert-LearningCheck ((Get-TestCard $card -Start) -match '新判据') '未启用新版本'
     foreach($s in $db.tasks.'T1.6'.segments){
         $null=Get-TestCard $s.id -Start
@@ -58,6 +68,19 @@ try{
     Assert-LearningCheck ($progress.Contains('- [x] **T1.6**') -and $progress.Contains('当前小段: T0.3-04')) '支线覆盖主线或漏记'
     Assert-LearningCheck ($brief.Contains('新判据') -and $brief.Contains('主线恢复') -and !$brief.Contains('剩余预估')) '简报内容错误'
     Assert-LearningCheck ($brief.Contains('T0.3-04') -and $brief.Contains('已冻结')) '简报未沿用冻结状态'
+    $null=Get-TestCard 'T0.3-01' -Start
+    $end=Get-TestCard 'T0.3-01' -Result '通过'
+    Assert-LearningCheck ($end -match 'writing-shaders-urp-unlit-normals' -and $end -match 'Shading 2') '未显示本段资料'
+    Assert-LearningCheck (-not ((Get-TestCard 'T0.3-01') -match '课后选读')) '课后资源混入冻结卡'
+    # 同一秒写入的支线记录不应影响此处测试，固定可比较的历史时间。
+    foreach($file in Get-ChildItem "$dir/sessions/T1.6-*.json"){
+        $old=Get-Content $file.FullName -Raw -Encoding utf8|ConvertFrom-Json
+        $old.attempts[-1].date='2020-01-01 00:00:00 +08:00'
+        $old|ConvertTo-Json -Depth 15|Set-Content $file.FullName -Encoding utf8
+    }
+    & "$dir/daily-brief.ps1" -Force -Quiet -ProjectPath $root
+    $brief=Get-Content "$root/.daily/TODAY.md" -Raw -Encoding utf8
+    Assert-LearningCheck ($brief.Contains('T0.3-01 · 课后选读') -and !$brief.Contains('Cross products')) '简报混淆当前段和上段'
     Write-Host "通过 · 28 个里程碑，$count 个小段，冻结、读档、作废、提版、支线、简报和本地同步"
 }finally{
     $actual=[IO.Path]::GetFullPath($root)

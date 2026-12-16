@@ -58,3 +58,7 @@ switch ($s.experiment) {
     default {"- [打开离线实验](../LEARNING/lab/index.html#$($s.experiment))"}
 }
 if ($record.attempts.Count) { $last=$record.attempts[-1]; "- 上次记录　$($last.result) · $($last.evidence)" }
+if ($Result -and $Result -ne '作废') {
+    ''
+    & (Join-Path $PSScriptRoot 'after-class.ps1') -Id $Id -ProjectPath $ProjectPath
+}

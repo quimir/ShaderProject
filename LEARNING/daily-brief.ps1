@@ -150,16 +150,18 @@ foreach($line in $cardLines){ [void]$sb.AppendLine($line) }
 [void]$sb.AppendLine()
 [void]$sb.AppendLine('开课先运行 `pwsh -File LEARNING/segment.ps1 -Start`。新概念先讲直观和前置，再演示几何。先听预测，再推导、手写和验证。')
 [void]$sb.AppendLine()
-# ── 课后补充：任务完成后的深入材料 + 小练习 ──
-# 只在「已完成」时出现——正在进行时抛这些会变成同课压力，也会违背「主线优先」。
-# 「深入」条目里的讲次编号来自 LEARNING/resources-index.json（真实抓取），不是凭记忆写的。
+# 课后资料跟随最近收尾的小段，独立于下一张卡和里程碑状态。
+$reading=& (Join-Path $PSScriptRoot 'after-class.ps1') -ProjectPath $ProjectPath
+foreach ($line in $reading) { [void]$sb.AppendLine($line) }
+
+# 里程碑完成后保留原有的可选拓展。
 $supplPath = Join-Path $ProjectPath 'LEARNING\task-supplements.json'
 if ((Test-Path $supplPath) -and $task -and $status -eq '已完成') {
     try {
         $sp = (Get-Content $supplPath -Raw -Encoding UTF8 | ConvertFrom-Json).supplements
         $sup = $sp.$task
         if ($sup) {
-            [void]$sb.AppendLine('## 4a. 课后补充（上一课）')
+            [void]$sb.AppendLine('## 里程碑拓展（可选，不计验收）')
             [void]$sb.AppendLine()
             if ($sup.deepen) {
                 [void]$sb.AppendLine('**去哪里深入**')
@@ -174,7 +176,6 @@ if ((Test-Path $supplPath) -and $task -and $status -eq '已完成') {
                 [void]$sb.AppendLine()
             }
             [void]$sb.AppendLine('> 资源链接总表：[`LEARNING/resources-index.json`](../LEARNING/resources-index.json)')
-            [void]$sb.AppendLine('> （课程讲次取自课程主页真实抓取；视频时间戳刻意不写——无法核实宁缺毋滥。）')
             [void]$sb.AppendLine()
         }
     } catch {

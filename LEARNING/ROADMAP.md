@@ -6,7 +6,7 @@
 
 主线从 T0.3-01 继续。T1.6–1.7 为 CPU 支线，T5 为光追支线，分别在 T1.1 和 T0.5 后开放。T5.5 需要已完成 T1.5。可以跳回主线，已经保存的实验留在原来的卡上。实施基线为 Unity 6000.0.60f1 和锁定的 URP 17.0.4，其他机器以实际版本为准。参考副本版本单列。
 
-要读一张卡，运行 `pwsh -File LEARNING/segment.ps1 -Id T0.3-04`。本页只列顺序，所有判据统一取自[课程索引](task-knowledge.json)。完成后才看补充材料。视频按[资源索引](resources-index.json)核对，不按记忆引用。
+要读一张卡，运行 `pwsh -File LEARNING/segment.ps1 -Id T0.3-04`。本页只列顺序，所有判据统一取自[课程索引](task-knowledge.json)。每段课后可选看视频或文档，随时提问，不计验收。可在[今日简报](../.daily/TODAY.md)回看最近一段，或运行 `pwsh -File LEARNING/after-class.ps1 -Id T0.3-01`。资料见[资源索引](resources-index.json)。
 
 ## 阶段 0 · 空间与方向
 

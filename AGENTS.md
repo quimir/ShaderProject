@@ -32,12 +32,10 @@ pwsh -NoProfile -File LEARNING/sync.ps1 -Resume            # 打印当前状态�
 - 昨天学了什么（来自 PROGRESS.md 的段尾注）
 - 今天要学什么（当前小段 + 下一段入口 + 冻结条件）
 - **这一课的条件**（前置知识、输入、观察量与验收，来自 `LEARNING/task-knowledge.json`）
-- **课后补充**（仅当任务已完成：具体讲次/章节 + 小练习，来自 `LEARNING/task-supplements.json`）
+- **课后选读 / 选看**（最近收尾的小段，来自 `LEARNING/resources-index.json` 的 `afterClass`）。里程碑完成时另有 `LEARNING/task-supplements.json` 中的可选拓展。
 - 上次留下的待验证清单（来自 `LEARNING/notes/shader-math.md`）
 
-**引用讲次/章节时以 `LEARNING/resources-index.json` 为准**——那里的 GAMES101 讲次编号与讲题
-是从课程主页真实抓取的。**禁止编造视频时间戳**（bilibili 接口有反爬，无法核实），
-凭记忆写的错误时间戳会让整份学习材料失信。
+**引用讲次/章节时以 `LEARNING/resources-index.json` 为准**。先核对原始页面，缺项或有误时更新索引。GAMES101 按实际录像选集定位，暂定大纲编号有差异。**禁止编造视频时间戳**。
 
 生成脚本：`LEARNING/daily-brief.ps1`（幂等，同日重复运行不覆盖；`-Force` 强制重建）。
 
@@ -73,6 +71,7 @@ pwsh -NoProfile -File LEARNING/sync.ps1 -Resume            # 打印当前状态�
 2. 逐项讲直观、前置、三维演示、数学原理、Shader 实现与实验。先讲后问，等思路再纠正第一处错误假设，另用简单例子完整走一遍，最后复述。链接及证据按资源索引核验。
 3. 光照、BRDF、TBN、矩阵、阴影和重要性采样核心由 YG 手写，AI 只写带 // TODO(YG) 的骨架。必须审代码和截图。
 4. 数学判数值，工程判行为，探索留证据。日常允许提示，阶段末单独验收。不得因措辞、环境问题或主观预期扣分，坏题作废、订正并留原因。练习题均为可选。跨机沿用冻结卡。
+5. **每小段收尾给一份可选视频或文档**，延续到下次的段也可以看。质量和本段相关性优先，同等质量优先中文，英文讲得更好就选英文并附中文导读。可提前联网查找，按 [教学约定](LEARNING/AI-HANDOFF.md) 核验并收录。给直达链接、具体看哪一小段和它与实验的联系。允许随时提问或跳过，不要求看完、复述、提交或验收，不影响成绩、进度和下一段。
 
 ## 5. 一段学习结束的收尾（必须做）
 
